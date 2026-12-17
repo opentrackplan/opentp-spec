@@ -4,11 +4,11 @@ Dictionaries define allowed values that can be referenced across your tracking p
 
 ## Example
 
-This example uses the local December schemas. The published `latest` URLs still describe September.
+Use `dict.schema.json` from the same version as the plan root.
 
 ```yaml
 # dictionaries/taxonomy/areas.yaml
-opentp: 2026-12
+opentp: 2026-11
 
 dict:
   type: string
@@ -26,7 +26,7 @@ dict:
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `opentp` | string | Yes | Format version: `2026-12` |
+| `opentp` | string | Yes | Format version: `2026-11` |
 | `dict` | object | Yes | Dictionary definition |
 | `x-*` | any | No | Extensions |
 
@@ -131,7 +131,7 @@ dictionaries/
 
 ```yaml
 # dictionaries/data/auth_methods.yaml
-opentp: 2026-12
+opentp: 2026-11
 
 dict:
   type: string
@@ -146,7 +146,7 @@ dict:
 
 ```yaml
 # dictionaries/data/priority_levels.yaml
-opentp: 2026-12
+opentp: 2026-11
 
 dict:
   type: number

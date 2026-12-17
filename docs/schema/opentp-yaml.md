@@ -5,7 +5,7 @@ The main configuration file defines your tracking plan structure (paths), target
 ## Minimal Example
 
 ```yaml
-opentp: 2026-12
+opentp: 2026-11
 
 info:
   title: My Tracking Plan
@@ -53,7 +53,7 @@ Every event of this plan sends `event_name` and must set its value; events may a
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `opentp` | string | Yes | Format version: `2026-12` |
+| `opentp` | string | Yes | Format version: `2026-11` |
 | `info` | object | Yes | Project metadata: `title`, `version` (a string), `description`, `contact` (list of strings) |
 | `spec` | object | Yes | Tracking plan specification |
 | `x-*` | any | No | [Extensions](#extensions) |

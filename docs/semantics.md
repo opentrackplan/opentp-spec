@@ -1,6 +1,6 @@
 # Semantics
 
-This draft defines how to read and combine OpenTrackPlan `2026-12` documents. The five Draft 7 schemas check individual document shapes. The rules below also cover YAML source text, related files, resolution, merging and hit recognition.
+This document defines how to read and combine OpenTrackPlan `2026-11` documents. The five Draft 7 schemas check individual document shapes. The rules below also cover YAML source text, related files, resolution, merging and hit recognition.
 
 The following terms identify the inputs to each rule.
 
@@ -11,10 +11,10 @@ The following terms identify the inputs to each rule.
 
 ## Files and YAML
 
-- **YAML.** Files are YAML 1.2 with the core schema. `2026-12` is a string; `yes`, `no`, `on` and `off` are strings; unquoted dates such as `2025-01-01` are strings. Values that look like numbers are numbers, so quote version keys, alias values and `info.version` when they look like numbers (`"1.0"`).
+- **YAML.** Files are YAML 1.2 with the core schema. `2026-11` is a string; `yes`, `no`, `on` and `off` are strings; unquoted dates such as `2025-01-01` are strings. Values that look like numbers are numbers, so quote version keys, alias values and `info.version` when they look like numbers (`"1.0"`).
 - Duplicate mapping keys are an error.
 - Anchors and aliases are supported (`dimension_2: *dim`). Merge keys (`<<`) are not: in YAML 1.2 `<<` is an ordinary key, but a YAML 1.1 parser would merge it, so the same file would mean different things. Validators report every mapping key written as a plain `<<` as an error, in every plan file, and `ignore` cannot silence it. Write the keys out, or use an alias for the whole definition.
-- **Version header.** Every plan, event and dictionary document must contain the top-level string `opentp: 2026-12`. The plan header selects the rules for the entire tree. A missing, unsupported or different header is an error, even with an `opentp` ignore. No path, modeline, tool version or `info.version` supplies a default. A multi-version reader must select one complete set of rules before resolving children.
+- **Version header.** Every plan, event and dictionary document must contain the top-level string `opentp: 2026-11`. The plan header selects the rules for the entire tree. A missing, unsupported or different header is an error, even with an `opentp` ignore. No path, modeline, tool version or `info.version` supplies a default. A multi-version reader must select one complete set of rules before resolving children.
 - **Numbers.** Compare numeric values by their mathematical value. A tool unable to represent a literal faithfully must identify the limitation and stop before producing an altered value. A quoted numeric identifier is a string and retains its exact spelling.
 - **File names.** `.yaml` and `.yml` are equivalent:
   - an event path can have either lowercase extension. Two files with the same relative path except for these extensions are an error.

@@ -2,7 +2,7 @@
 
 OpenTrackPlan is an open standard for defining, validating and documenting analytics events.
 
-> **Working draft 2026-12.** The [published specification](https://github.com/opentrackplan/opentp-spec/tree/2026-09) and CLI 0.12.1 use `2026-09`. Use the local schemas and a draft reader for the examples in this checkout. See the [migration notes](CHANGELOG.md#unreleased).
+> **OpenTrackPlan 2026-11** requires [opentp CLI](https://github.com/opentrackplan/opentp-cli) 0.12.2 or a compatible reader. CLI 0.12.2 also reads [2026-09](https://github.com/opentrackplan/opentp-spec/tree/2026-09). See the [migration notes](CHANGELOG.md#migration-from-2026-09).
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
@@ -24,7 +24,7 @@ Every document declares its own `opentp` format version. Keep it in the plan roo
 Start with `opentp.yaml` in the project root.
 
 ```yaml
-opentp: 2026-12
+opentp: 2026-11
 
 info:
   title: My Tracking Plan
@@ -77,7 +77,7 @@ spec:
 Create an event in `events/auth/login.yaml`:
 
 ```yaml
-opentp: 2026-12
+opentp: 2026-11
 
 event:
   key: auth::login
@@ -133,25 +133,25 @@ A field with `policy: restricted` or `fixed`, and any field with a `value`, is p
 
 ## JSON Schemas
 
-Use the [local schema bundle](schemas) with this draft. The public URLs below track the latest released format.
+Load the five files in the [local schema bundle](schemas) together for offline use. The versioned URLs below pin your editor to this format after publication.
 
 | Schema | URL |
 |--------|-----|
-| Main config | `https://opentp.dev/schemas/latest/opentp.schema.json` |
-| Events | `https://opentp.dev/schemas/latest/event.schema.json` |
-| Dictionaries | `https://opentp.dev/schemas/latest/dict.schema.json` |
-| Field (shared) | `https://opentp.dev/schemas/latest/field.schema.json` |
-| Version (shared) | `https://opentp.dev/schemas/latest/version.schema.json` |
+| Main config | `https://opentp.dev/schemas/2026-11/opentp.schema.json` |
+| Events | `https://opentp.dev/schemas/2026-11/event.schema.json` |
+| Dictionaries | `https://opentp.dev/schemas/2026-11/dict.schema.json` |
+| Field (shared) | `https://opentp.dev/schemas/2026-11/field.schema.json` |
+| Version (shared) | `https://opentp.dev/schemas/2026-11/version.schema.json` |
 
 Add to your YAML files:
 
 ```yaml
-# yaml-language-server: $schema=https://opentp.dev/schemas/latest/opentp.schema.json
+# yaml-language-server: $schema=https://opentp.dev/schemas/2026-11/opentp.schema.json
 ```
 
 ## Tools
 
-- The [opentp CLI](https://github.com/opentrackplan/opentp-cli) validates plans and generates artifacts. Published CLI 0.12.1 migrates January plans to September. A draft-enabled build adds an explicit `migrate --to 2026-12` preview and checks both upgrade paths before writing.
+- The [opentp CLI](https://github.com/opentrackplan/opentp-cli) validates plans and generates artifacts. With CLI 0.12.2, run `opentp migrate --to 2026-11 --dry-run --json` on a copy of a `2026-01` or `2026-09` plan. Review the file inventory, changes in required fields, warnings and blockers before applying. Plain `opentp migrate` retains the January to September route.
 
 ## Examples
 
@@ -173,7 +173,7 @@ bun test scripts/validate.test.ts   # validator tests and independent Ajv checks
 
 ## Specification Version
 
-The latest release is **2026-09**. The **2026-12** draft makes ambiguous names, inconsistent effective constraints and missing headers hard errors. It keeps short payloads, existing files with empty taxonomy maps and versioned histories. See the [changelog](CHANGELOG.md).
+Version **2026-11** makes ambiguous names, inconsistent effective constraints and missing headers hard errors. It keeps short payloads, existing files with empty taxonomy maps and versioned histories. See the [changelog](CHANGELOG.md).
 
 ## Contributing
 

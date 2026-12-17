@@ -4,10 +4,10 @@ Event files define individual analytics events with taxonomy metadata and payloa
 
 ## Example
 
-This example uses the local December schemas. The published `latest` URLs still describe September.
+Use `event.schema.json` from the same version as the plan root.
 
 ```yaml
-opentp: 2026-12
+opentp: 2026-11
 
 event:
   key: auth::login_button_click
@@ -40,7 +40,7 @@ event:
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `opentp` | string | Yes | Format version: `2026-12` |
+| `opentp` | string | Yes | Format version: `2026-11` |
 | `event` | object | Yes | Event definition |
 | `x-*` | any | No | Extensions |
 
@@ -102,7 +102,7 @@ Omit `taxonomy` or write `taxonomy: {}` when the file path supplies all required
 This is a complete event for a plan with those two taxonomy fields, a target and a string `event_name` in the catalog.
 
 ```yaml
-opentp: 2026-12
+opentp: 2026-11
 event:
   key: auth::login
   payload:

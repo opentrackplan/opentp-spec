@@ -1,7 +1,7 @@
 # OpenTrackPlan conformance cases
 
-[`cases.json`](cases.json) is a set of independent, synthetic plan trees for the
-2026-12 draft. Expected results describe the [specification](../docs/semantics.md).
+[`cases.json`](cases.json) is a set of independent, synthetic plan trees for
+OpenTrackPlan 2026-11. Expected results describe the [specification](../docs/semantics.md).
 Keep them independent of the output of any one reader. A tool can use the corpus
 offline without a package manager or a running server.
 
@@ -46,7 +46,7 @@ Run `bun install --frozen-lockfile`, `bun scripts/validate.ts` and
 `bun test scripts/validate.test.ts` with Bun 1.4.2 or newer. These check
 source paths and per-document structural expectations with both the subset
 validator and Ajv Draft 7. The Rust reader exercises semantic
-expectations and projections with `cargo test --locked --test spec_2026_12`
+expectations and projections with `cargo test --locked --test spec_2026_11`
 in the sibling CLI checkout. Copy the file unchanged into the CLI test data
 when updating the suite. Add a positive control for a rejection rule and keep
 optional tool settings, live webhooks and private plans out of the data.

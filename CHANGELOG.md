@@ -2,10 +2,11 @@
 
 All notable changes to the OpenTrackPlan file format. Versions are named `YYYY-MM`; a published version never changes (see "Versioning" in [docs/index.md](docs/index.md#versioning)). Each entry ends with migration notes from the previous version.
 
-## [Unreleased]
+## [2026-11] - 2026-12-17
 
-The 2026-12 working draft makes file identity, reference resolution and the
-effective payload contract explicit. The published version is still 2026-09.
+OpenTrackPlan 2026-11 makes file identity, reference resolution and the
+effective payload contract explicit. The reference CLI supports this
+format starting with 0.12.2.
 
 ### Breaking
 
@@ -48,13 +49,17 @@ effective payload contract explicit. The published version is still 2026-09.
 
 ### Migration from 2026-09
 
-Work on a copy with a reader that supports the draft. Keep the published reader
-and application pins until a compatible release is available. Preserve source
+Use a disposable copy. In CLI 0.12.2, preview with
+`opentp migrate --to 2026-11 --dry-run --json`. Review all findings and
+resolve blockers. Apply with `opentp migrate --to 2026-11`, then run
+`opentp validate` and `opentp migrate --to 2026-11 --check`. Preserve source
 comments, keys, aliases, extension data, `info.version` and payload versions.
+Review editor schema URLs and update any pinned consumers at the same time.
+For the reference CLI, `cli: ">=0.12.2 <0.13"` allows compatible patch updates.
 
 | Existing plan | Action |
 |---|---|
-| Valid and unambiguous | Change each included `opentp` header to `2026-12` together. Check the tool file separately. Keep the same files, targets and effective fields. |
+| Valid and unambiguous | Change each included `opentp` header to `2026-11` together. Check the tool file separately. Keep the same files, targets and effective fields. |
 | Skipped event or template outside the roots | Inspect the inventory and decide whether the file belongs in the plan. Leave excluded files untouched. |
 | Name conflict, dangling successor or ambiguous reference | Pick one owner or rename the selector and update its references. Verify target coverage and history. |
 | Path and metadata disagree | Reconcile the typed values. Resolve duplicate paths before converting. An explicit empty taxonomy may stay. |
@@ -70,9 +75,11 @@ that would become required, even when the value and optionality came from
 different layers. Preserve optionality with an explicitly reviewed finite set
 where appropriate, or approve the presence change. Review arrays where a
 January `items` override replaced the entire base definition. A September
-merge can make a previously absent constraint effective. Check the September result
-before applying the December rules. Changing the January header alone loses
-the meaning of the old plan.
+merge can make a previously absent constraint effective. The explicit
+`--to 2026-11` command checks this intermediate result in memory before
+writing. Resolve any ambiguity in the January source. Use
+`--accept-required-values` only after reviewing every affected field.
+Plain `opentp migrate` keeps the September destination on older plans.
 
 ## [2026-09] - 2026-10-03
 

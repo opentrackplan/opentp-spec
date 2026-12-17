@@ -66,19 +66,19 @@ An event field that is neither in the catalog nor a common field is an error (cl
 
 ## Format Version
 
-This page describes the **2026-12 draft**. The published release is **2026-09**. Work on a copy with a draft-enabled validator and the five schemas from this checkout.
+This page describes **OpenTrackPlan 2026-11**. The reference CLI supports this version starting with 0.12.2 and continues to read `2026-09`. Use `opentp migrate --to 2026-11 --dry-run --json` to preview an upgrade on a copy.
 
 All plan, event and dictionary files require the same top-level format declaration.
 
 ```yaml
-opentp: 2026-12
+opentp: 2026-11
 ```
 
 The header travels with the document. An event can omit `taxonomy` when the path provides everything required. The header, key and payload stay mandatory. Read the [event and path rules](./semantics.md#paths-and-taxonomy) and [CHANGELOG.md](https://github.com/opentrackplan/opentp-spec/blob/main/CHANGELOG.md).
 
 ## Versioning
 
-- A version is named `YYYY-MM`. The name is chosen when the version is planned, normally after the month in which its tag is cut; the changelog records the tag date (`2026-09` was cut on 2026-10-03).
+- A version is named `YYYY-MM`. The name identifies a format and can precede its release month. The changelog records the publication date separately. For example, `2026-09` was tagged on 2026-10-03.
 - A published version is immutable: its content never changes in place, and changes accumulate into the next version. The in-place amendment of `2026-01` on 2026-06-20 is recorded in the changelog as a one-time exception.
 - From `2026-09` on, every version is an annotated git tag of [opentp-spec](https://github.com/opentrackplan/opentp-spec) with a GitHub Release whose notes come from the changelog. Earlier tags stay lightweight.
 - Every version has migration notes in the changelog, and the reference CLI ships `opentp migrate` to upgrade plans.
@@ -107,20 +107,20 @@ All file formats have JSON schemas for validation and IDE autocompletion.
 Add this to your YAML files:
 
 ```yaml
-# yaml-language-server: $schema=https://opentp.dev/schemas/latest/opentp.schema.json
+# yaml-language-server: $schema=https://opentp.dev/schemas/2026-11/opentp.schema.json
 ```
 
 Schema URLs:
 
 | Schema | URL |
 |--------|-----|
-| Main config | `https://opentp.dev/schemas/latest/opentp.schema.json` |
-| Events | `https://opentp.dev/schemas/latest/event.schema.json` |
-| Dictionaries | `https://opentp.dev/schemas/latest/dict.schema.json` |
-| Field (shared) | `https://opentp.dev/schemas/latest/field.schema.json` |
-| Version (shared) | `https://opentp.dev/schemas/latest/version.schema.json` |
+| Main config | `https://opentp.dev/schemas/2026-11/opentp.schema.json` |
+| Events | `https://opentp.dev/schemas/2026-11/event.schema.json` |
+| Dictionaries | `https://opentp.dev/schemas/2026-11/dict.schema.json` |
+| Field (shared) | `https://opentp.dev/schemas/2026-11/field.schema.json` |
+| Version (shared) | `https://opentp.dev/schemas/2026-11/version.schema.json` |
 
-Replace `latest` with a published version such as `2026-09` to pin it. Draft URLs become available only after release.
+Pin the URL to the version declared in your file. Use `latest` only to follow the current release. For offline use, keep all five schemas together so their relative references resolve.
 
 ## Getting Started
 

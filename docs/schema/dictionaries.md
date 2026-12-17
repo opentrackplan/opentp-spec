@@ -4,10 +4,11 @@ Dictionaries define allowed values that can be referenced across your tracking p
 
 ## Example
 
+This example uses the local December schemas. The published `latest` URLs still describe September.
+
 ```yaml
-# yaml-language-server: $schema=https://opentp.dev/schemas/latest/dict.schema.json
 # dictionaries/taxonomy/areas.yaml
-opentp: 2026-09
+opentp: 2026-12
 
 dict:
   type: string
@@ -25,7 +26,7 @@ dict:
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `opentp` | string | Yes | Format version: `2026-09` |
+| `opentp` | string | Yes | Format version: `2026-12` |
 | `dict` | object | Yes | Dictionary definition |
 | `x-*` | any | No | Extensions |
 
@@ -36,6 +37,12 @@ dict:
 | `type` | string | Yes | `string`, `number`, `integer`, or `boolean` |
 | `values` | array | Yes | Allowed values: at least one, unique, of the given type |
 | `x-*` | any | No | Extensions |
+
+## Type compatibility
+
+Every dictionary has its own required `opentp` header matching the plan. Resolve references even in unused catalog entries. Use the same type at each reference with one widening rule. An `integer` dictionary can supply a `number` field. A `number` dictionary cannot supply an `integer` field, even when its current members are whole numbers.
+
+The rule applies to payload fields and array items, taxonomy and fragments, `pii.kind` and `pii.masker` (strings), and typed PII metadata. Check all remaining members against the effective constraints and enabled portable checks. To allow only a subset, specify that subset explicitly at the narrowing layer. Keep the original dictionary intact for its other users.
 
 ## Usage
 
@@ -124,7 +131,7 @@ dictionaries/
 
 ```yaml
 # dictionaries/data/auth_methods.yaml
-opentp: 2026-09
+opentp: 2026-12
 
 dict:
   type: string
@@ -139,7 +146,7 @@ dict:
 
 ```yaml
 # dictionaries/data/priority_levels.yaml
-opentp: 2026-09
+opentp: 2026-12
 
 dict:
   type: number

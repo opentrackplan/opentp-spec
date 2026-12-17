@@ -57,6 +57,7 @@ const VALIDATION_KEYWORDS = [
   "required",
   "properties",
   "patternProperties",
+  "propertyNames",
   "additionalProperties",
   "minProperties",
   "maxProperties",
@@ -362,7 +363,7 @@ function checkSchemaNode(
     }
   }
 
-  for (const key of ["not", "items", "additionalProperties"]) {
+  for (const key of ["not", "items", "propertyNames", "additionalProperties"]) {
     if (!(key in node)) continue;
     if (key === "items" && Array.isArray(node.items)) {
       problems.push(`${where}: tuple items (an array) are not supported`);
@@ -570,6 +571,9 @@ function validate(instance: unknown, schema: unknown, instancePath: string, ctx:
 
     for (const [key, value] of Object.entries(instance)) {
       const childPath = `${instancePath}.${key}`;
+      if (schema.propertyNames !== undefined) {
+        errors.push(...validate(key, schema.propertyNames, `${childPath} (property name)`, ctx, schemas));
+      }
       let matched = false;
 
       if (hasOwn(props, key)) {

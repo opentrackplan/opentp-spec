@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://opentp.dev/schemas/2026-09/event.schema.json",
+  "$id": "https://opentp.dev/schemas/2026-12/event.schema.json",
   "title": "OpenTrackPlan Event",
   "description": "Schema for OpenTrackPlan event files (.yaml/.yml). Taxonomy values and payload fields are also checked by validators against opentp.yaml (docs/semantics.md).",
   "type": "object",
@@ -16,7 +16,7 @@
     "event": {
       "type": "object",
       "description": "Event definition",
-      "required": ["key", "taxonomy", "payload"],
+      "required": ["key", "payload"],
       "patternProperties": {
         "^x-": {}
       },
@@ -58,11 +58,11 @@
         },
         "taxonomy": {
           "type": "object",
-          "description": "Event metadata for organization. Fields defined in opentp.yaml"
+          "description": "Event metadata declared in opentp.yaml. Omission means an empty mapping before path extraction."
         },
         "aliases": {
           "type": "array",
-          "description": "Previous event keys (for migration)",
+          "description": "Previous event keys. Each key has exactly one owner across all files.",
           "items": {
             "type": "object",
             "required": ["key"],
@@ -153,13 +153,20 @@
   "definitions": {
     "eventKey": {
       "type": "string",
-      "description": "Event key / identifier. Opaque string that must be unique within a tracking plan.",
+      "description": "Event keys and aliases share one namespace. Preserve each nonblank string exactly.",
+      "pattern": "\\S",
       "minLength": 1
+    },
+    "versionName": {
+      "type": "string",
+      "pattern": "\\S",
+      "not": { "anyOf": [{ "enum": ["schema", "current"] }, { "pattern": "::" }] }
     },
     "payloadTargets": {
       "type": "object",
       "description": "Map form: payload.<selectorOrTargetId>, each covering a set of targets (a target at most once)",
       "minProperties": 1,
+      "propertyNames": { "$ref": "opentp.schema.json#/definitions/selector" },
       "additionalProperties": {
         "$ref": "#/definitions/target"
       }
@@ -179,21 +186,24 @@
       "type": "object",
       "description": "Versioned payload for a target. Keys with object values are versions; keys with string values are aliases (tags).",
       "required": ["current"],
+      "propertyNames": {
+        "anyOf": [{ "const": "current" }, { "$ref": "#/definitions/versionName" }]
+      },
       "additionalProperties": {
         "anyOf": [
           {
             "$ref": "#/definitions/payloadVersion"
           },
           {
-            "type": "string",
-            "description": "Alias/tag pointing to an existing version key"
+            "$ref": "#/definitions/versionName",
+            "description": "Local alias pointing to a version or another local alias"
           }
         ]
       },
       "properties": {
         "current": {
-          "type": "string",
-          "description": "Current payload version or alias: what new code sends"
+          "$ref": "#/definitions/versionName",
+          "description": "Local version or alias used by new producers"
         }
       },
       "allOf": [
@@ -216,13 +226,15 @@
       "properties": {
         "$ref": {
           "type": "string",
-          "description": "Version to derive from: '<versionKey>' or '<payloadKey>::<versionKey>' (map form)"
+          "pattern": "\\S",
+          "description": "Local version or alias, or payloadKey::versionOrAlias within this event. An implicit payload also accepts all::versionOrAlias."
         },
         "meta": {
           "$ref": "#/definitions/payloadMeta"
         },
         "schema": {
           "type": "object",
+          "propertyNames": { "pattern": "\\S" },
           "description": "Fields of this event: catalog fields it uses and common fields it narrows (write {} to list a field unchanged)",
           "additionalProperties": {
             "$ref": "field.schema.json#/definitions/eventField"

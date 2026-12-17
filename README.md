@@ -1,6 +1,8 @@
 # OpenTrackPlan Specification
 
-OpenTrackPlan is an open standard for describing tracking plans — a structured way to define, validate, and document analytics events.
+OpenTrackPlan is an open standard for defining, validating and documenting analytics events.
+
+> **Working draft 2026-12.** The [published specification](https://github.com/opentrackplan/opentp-spec/tree/2026-09) and CLI 0.12.1 use `2026-09`. Use the local schemas and a draft reader for the examples in this checkout. See the [migration notes](CHANGELOG.md#unreleased).
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
@@ -17,10 +19,12 @@ Analytics implementations often break down in communication:
 
 ## Quick Start
 
-Create `opentp.yaml` in your project:
+Every document declares its own `opentp` format version. Keep it in the plan root, each event and each dictionary. The separate `info.version` identifies your project.
+
+Start with `opentp.yaml` in the project root.
 
 ```yaml
-opentp: 2026-09
+opentp: 2026-12
 
 info:
   title: My Tracking Plan
@@ -73,7 +77,7 @@ spec:
 Create an event in `events/auth/login.yaml`:
 
 ```yaml
-opentp: 2026-09
+opentp: 2026-12
 
 event:
   key: auth::login
@@ -129,7 +133,7 @@ A field with `policy: restricted` or `fixed`, and any field with a `value`, is p
 
 ## JSON Schemas
 
-All file formats have JSON schemas for IDE validation:
+Use the [local schema bundle](schemas) with this draft. The public URLs below track the latest released format.
 
 | Schema | URL |
 |--------|-----|
@@ -147,10 +151,12 @@ Add to your YAML files:
 
 ## Tools
 
-- [opentp CLI](https://github.com/opentrackplan/opentp-cli) — Validate and generate from tracking plans; `opentp migrate` upgrades plans from 2026-01
+- The [opentp CLI](https://github.com/opentrackplan/opentp-cli) validates plans and generates artifacts. Published CLI 0.12.1 migrates January plans to September. A draft-enabled build adds an explicit `migrate --to 2026-12` preview and checks both upgrade paths before writing.
 
 ## Examples
 
+- [Path-only taxonomy](examples/path-only) shows a complete event with just the version, key and payload. The path supplies all required taxonomy fields. Explicit `taxonomy: {}` also works.
+- [Conformance cases](conformance/README.md) include expected diagnostics, effective fields and example hits.
 - `examples/simple/` — minimal example: a catalog with two fields and one event that lists them
 - `examples/full/` — common fields with `policy`, slots, versions with aliases and `$ref`, map form, dictionaries, PII and a portable check
 - `examples/extensions/` — vendor extensions (`x-acme-team`), tool-defined check ids, `spec.checks` and target common fields
@@ -162,12 +168,12 @@ The checks require Bun 1.4.2 or later (`package.json` `packageManager`; older Bu
 ```bash
 bun install --frozen-lockfile
 bun scripts/validate.ts             # schemas, examples and docs YAML blocks
-bun test scripts/validate.test.ts   # validator tests
+bun test scripts/validate.test.ts   # validator tests and independent Ajv checks
 ```
 
 ## Specification Version
 
-Current version: **2026-09** (see [CHANGELOG.md](CHANGELOG.md) for changes and migration notes)
+The latest release is **2026-09**. The **2026-12** draft makes ambiguous names, inconsistent effective constraints and missing headers hard errors. It keeps short payloads, existing files with empty taxonomy maps and versioned histories. See the [changelog](CHANGELOG.md).
 
 ## Contributing
 

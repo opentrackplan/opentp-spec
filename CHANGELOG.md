@@ -2,6 +2,78 @@
 
 All notable changes to the OpenTrackPlan file format. Versions are named `YYYY-MM`; a published version never changes (see "Versioning" in [docs/index.md](docs/index.md#versioning)). Each entry ends with migration notes from the previous version.
 
+## [Unreleased]
+
+The 2026-12 working draft makes file identity, reference resolution and the
+effective payload contract explicit. The published version is still 2026-09.
+
+### Breaking
+
+- Require the same explicit `opentp` string in the root, every included event
+  and every dictionary. An exception cannot supply or override a header, an
+  event key or any other structural requirement.
+- Give each target, selector, event key and event alias an unambiguous owner.
+  Reject blank names, empty selections in use, ambiguous reference components,
+  cycles and unresolved replacements. A successor must have a canonical key.
+  A payload version alias is local to its definition.
+- Reject ambiguous path templates, duplicate logical event paths, unknown
+  taxonomy keys, conflicting typed captures and fragment name collisions.
+- Check dictionary types at all use sites, including unused declarations.
+  An integer dictionary can supply a number field. All other types must match.
+- Reject empty intervals and illegal constants, choices, array items and
+  explicit examples after inheritance and portable checks. A field exception
+  can waive an obligation to narrow a base field. It cannot excuse a
+  contradictory final definition. Tools must preserve numbers or report a
+  precision limitation before changing one.
+
+### Relaxed
+
+- Omitted `event.taxonomy` is equivalent to `taxonomy: {}` before extraction.
+  All required metadata must still be present after extraction. `null` is invalid.
+
+### Added
+
+- Specify qualified `$ref` resolution, typed path captures, replacement
+  chains, exception scope and the removal of stale inherited examples from
+  resolved output. Preserve names such as `__unversioned__` as real versions.
+- Add the [path-only example](examples/path-only) and a
+  [shared conformance suite](conformance/README.md) with separate structural,
+  semantic and hit expectations.
+
+### Removed
+
+- An `ignore` entry for `opentp` has no effect. It can stay in source with
+  its original reason. An alias or replacement link never removes evidence
+  that a hit matches two events.
+
+### Migration from 2026-09
+
+Work on a copy with a reader that supports the draft. Keep the published reader
+and application pins until a compatible release is available. Preserve source
+comments, keys, aliases, extension data, `info.version` and payload versions.
+
+| Existing plan | Action |
+|---|---|
+| Valid and unambiguous | Change each included `opentp` header to `2026-12` together. Check the tool file separately. Keep the same files, targets and effective fields. |
+| Skipped event or template outside the roots | Inspect the inventory and decide whether the file belongs in the plan. Leave excluded files untouched. |
+| Name conflict, dangling successor or ambiguous reference | Pick one owner or rename the selector and update its references. Verify target coverage and history. |
+| Path and metadata disagree | Reconcile the typed values. Resolve duplicate paths before converting. An explicit empty taxonomy may stay. |
+| Invalid finite choice or dictionary | Fix the definition or choose an explicit legal subset. Never coerce identifiers or prune a shared dictionary automatically. |
+| Invalid inherited example | Compare resolved documentation. Keep a valid original example in its defining layer. |
+| Exception hides a hard error | Repair the source and review the affected targets and versions, including historical versions. |
+
+### Migration from 2026-01
+
+Apply the [September migration rules](#2026-09---2026-10-03) first, including
+the catalog, common fields and tool settings. Review every optional constant
+that would become required, even when the value and optionality came from
+different layers. Preserve optionality with an explicitly reviewed finite set
+where appropriate, or approve the presence change. Review arrays where a
+January `items` override replaced the entire base definition. A September
+merge can make a previously absent constraint effective. Check the September result
+before applying the December rules. Changing the January header alone loses
+the meaning of the old plan.
+
 ## [2026-09] - 2026-10-03
 
 The field catalog, common fields per target, `policy` and core `checks`. Plan files must be upgraded: run `opentp migrate` (opentp-cli 0.10.0). Plans that stay on 2026-01 keep working with opentp-cli 0.9.1.

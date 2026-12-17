@@ -1,0 +1,15 @@
+opentp: 2026-12
+info:
+  title: Path-only taxonomy
+  version: "1"
+spec:
+  paths:
+    events: { root: /events, template: "{area}/{name}.yaml" }
+  events:
+    taxonomy:
+      area: { title: Area, type: string, required: true }
+      name: { title: Name, type: string, required: true }
+    payload:
+      targets: { all: [web] }
+      schema:
+        event_name: { type: string }

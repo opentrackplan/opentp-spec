@@ -18,7 +18,12 @@ concurrency:
 
 jobs:
   validate:
-    runs-on: ubuntu-26.04
+    name: Validate on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-26.04, windows-2025, macos-26, macos-26-intel]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,5 +41,5 @@ jobs:
       - name: Validate examples + docs
         run: bun scripts/validate.ts
 
-      - name: Test validator
+      - name: Test the validator and cross-check Draft 7 with Ajv
         run: bun test scripts/validate.test.ts

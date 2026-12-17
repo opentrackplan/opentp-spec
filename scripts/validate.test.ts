@@ -1,8 +1,10 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import Ajv, { type AnySchema } from "ajv";
+import addFormats from "ajv-formats";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { checkSchemas, parseYaml, type Schemas, type ValidationResult, validateNode, validateRepo } from "./validate";
+import { checkSchemas, loadSchemas, parseYaml, type Schemas, type ValidationResult, validateNode, validateRepo } from "./validate";
 
 const repoRoot = path.resolve(import.meta.dir, "..");
 const tempDirs: string[] = [];
@@ -46,7 +48,7 @@ const CATALOG_EVENT_NAME = "        event_name:\n          type: string\n";
 
 describe("YAML parsing", () => {
   test("an unquoted opentp version is a string", () => {
-    expect(parseYaml("opentp: 2026-09\n")).toEqual({ opentp: "2026-09" });
+    expect(parseYaml("opentp: 2026-12\n")).toEqual({ opentp: "2026-12" });
   });
 
   test("YAML 1.2 core scalars: yes/on and dates stay strings", () => {
@@ -153,14 +155,14 @@ describe("negative cases (temporary copies)", () => {
   });
 
   test("opentp: 2026-01 is rejected", async () => {
-    const result = await validateEdited(SIMPLE_PLAN, "opentp: 2026-09", "opentp: 2026-01");
+    const result = await validateEdited(SIMPLE_PLAN, "opentp: 2026-12", "opentp: 2026-01");
     expect(result.ok).toBe(false);
-    expect(errorsOf(result)).toContain('root.opentp: expected const "2026-09", got "2026-01"');
+    expect(errorsOf(result)).toContain('root.opentp: expected const "2026-12", got "2026-01"');
   });
 
   test("x-acme-team is accepted", async () => {
     const root = copyRepo();
-    edit(root, SIMPLE_PLAN, "opentp: 2026-09\n", "opentp: 2026-09\nx-acme-team: analytics\n");
+    edit(root, SIMPLE_PLAN, "opentp: 2026-12\n", "opentp: 2026-12\nx-acme-team: analytics\n");
     edit(root, SIMPLE_PLAN, CATALOG_EVENT_NAME, `${CATALOG_EVENT_NAME}          x-acme-team: analytics\n`);
     edit(root, SIMPLE_EVENT, EVENT_NAME_VALUE, `${EVENT_NAME_VALUE}        x-acme-team: identity\n`);
     const result = await validateRepo(root);
@@ -205,7 +207,7 @@ describe("example files", () => {
     const root = copyRepo();
     writeFileSync(
       path.join(root, "examples/simple/opentp.cli.yaml"),
-      'opentp: 2026-09\nkeygen:\n  template: "{area}::{event}"\n',
+      'opentp: 2026-12\nkeygen:\n  template: "{area}::{event}"\n',
     );
     const result = await validateRepo(root);
     if (!result.ok) throw new Error(errorsOf(result));
@@ -214,7 +216,7 @@ describe("example files", () => {
 });
 
 describe("markdown blocks", () => {
-  const emptyDict = "```yaml\nopentp: 2026-09\ndict:\n  type: string\n  values: []\n```\n";
+  const emptyDict = "```yaml\nopentp: 2026-12\ndict:\n  type: string\n  values: []\n```\n";
 
   async function validateWithDoc(markdown: string): Promise<ValidationResult> {
     const root = copyRepo();
@@ -241,7 +243,7 @@ describe("markdown blocks", () => {
   });
 
   test("a marked block that is valid is reported", async () => {
-    const valid = "```yaml\nopentp: 2026-09\ndict:\n  type: string\n  values: [a]\n```\n";
+    const valid = "```yaml\nopentp: 2026-12\ndict:\n  type: string\n  values: [a]\n```\n";
     const result = await validateWithDoc(`<!-- invalid: expected at least 1 items -->\n${valid}`);
     expect(result.ok).toBe(false);
     expect(errorsOf(result)).toContain("is marked invalid but matches dict.schema.json");
@@ -262,9 +264,9 @@ describe("schema checks at load", () => {
       root,
       "schemas/field.schema.json",
       '"title": "OpenTrackPlan Field",',
-      '"title": "OpenTrackPlan Field",\n  "propertyNames": { "pattern": "^[a-z]" },',
+      '"title": "OpenTrackPlan Field",\n  "unevaluatedProperties": { "pattern": "^[a-z]" },',
     );
-    await expect(validateRepo(root)).rejects.toThrow('unsupported keyword "propertyNames"');
+    await expect(validateRepo(root)).rejects.toThrow('unsupported keyword "unevaluatedProperties"');
   });
 
   test("an unresolvable $ref pointer throws", async () => {
@@ -293,12 +295,12 @@ describe("schema checks at load", () => {
     const schemas: Schemas = {
       "version.schema.json": {
         $schema: "http://json-schema.org/draft-07/schema#",
-        $id: "https://opentp.dev/schemas/2026-09/version.schema.json",
-        const: "2026-09",
+        $id: "https://opentp.dev/schemas/2026-12/version.schema.json",
+        const: "2026-12",
       },
       "t.json": {
         $schema: "http://json-schema.org/draft-07/schema#",
-        $id: "https://opentp.dev/schemas/2026-09/t.json",
+        $id: "https://opentp.dev/schemas/2026-12/t.json",
         type: ["string", "null"],
       },
     };
@@ -307,7 +309,7 @@ describe("schema checks at load", () => {
 
   test("a $id on another version throws", async () => {
     const root = copyRepo();
-    edit(root, "schemas/dict.schema.json", "/schemas/2026-09/dict.schema.json", "/schemas/2026-01/dict.schema.json");
+    edit(root, "schemas/dict.schema.json", "/schemas/2026-12/dict.schema.json", "/schemas/2026-01/dict.schema.json");
     await expect(validateRepo(root)).rejects.toThrow("dict.schema.json: $id must be");
   });
 
@@ -316,12 +318,12 @@ describe("schema checks at load", () => {
     return {
       "version.schema.json": {
         $schema: "http://json-schema.org/draft-07/schema#",
-        $id: "https://opentp.dev/schemas/2026-09/version.schema.json",
-        const: "2026-09",
+        $id: "https://opentp.dev/schemas/2026-12/version.schema.json",
+        const: "2026-12",
       },
       "t.json": {
         $schema: "http://json-schema.org/draft-07/schema#",
-        $id: "https://opentp.dev/schemas/2026-09/t.json",
+        $id: "https://opentp.dev/schemas/2026-12/t.json",
         ...t,
       },
     };
@@ -387,6 +389,21 @@ describe("schema checks at load", () => {
       },
     });
     expect(() => checkSchemas(schemas)).not.toThrow();
+  });
+
+  test("propertyNames checks each key independently of its value and recurses into references", () => {
+    const schemas = schemaSet({
+      definitions: { name: { type: "string", pattern: "\\S" } },
+      propertyNames: { $ref: "#/definitions/name" },
+      additionalProperties: { type: "boolean" },
+    });
+    checkSchemas(schemas);
+    expect(validateNode({ valid: false }, "t.json", schemas)).toEqual([]);
+    expect(validateNode({ "  ": true }, "t.json", schemas).join(" ")).toContain("property name");
+    expect(validateNode({ valid: 1 }, "t.json", schemas)).toHaveLength(1);
+    expect(validateNode({ name: 1 }, "t.json", schemaSet({ propertyNames: false }))).toHaveLength(1);
+    expect(() => checkSchemas(schemaSet({ propertyNames: { pattern: "[" } }))).toThrow("invalid pattern");
+    expect(() => checkSchemas(schemaSet({ propertyNames: 5 }))).toThrow();
   });
 
   test("a $id or $schema below the root throws", () => {
@@ -491,5 +508,85 @@ describe("validator subset", () => {
   test("format ipv6: an embedded IPv4 part follows the ipv4 rule", () => {
     expect(check({ ip6: "::ffff:192.0.2.1" })).toEqual([]);
     expect(check({ ip6: "::ffff:192.0.2.01" })).toEqual(['root.ip6: expected format ipv6, got "::ffff:192.0.2.01"']);
+  });
+});
+
+describe("2026-12 conformance", () => {
+  function draft7(schemas: Schemas) {
+    const ajv = new Ajv({ allErrors: true, strictTypes: false, strictRequired: false });
+    addFormats(ajv, { mode: "full" });
+    for (const [name, schema] of Object.entries(schemas)) ajv.addSchema(schema as AnySchema, name);
+    for (const name of Object.keys(schemas)) expect(ajv.getSchema(name)).toBeDefined();
+    return ajv;
+  }
+
+  test("Draft 7 validates the examples, complete Markdown documents and calendar dates", async () => {
+    const ajv = draft7(await loadSchemas(path.join(repoRoot, "schemas")));
+    const check = (doc: unknown, file: string) => {
+      if (!doc || typeof doc !== "object") throw new Error(`${file} must contain a document`);
+      const kind = "dict" in doc ? "dict" : "event" in doc ? "event" : "opentp";
+      if (!ajv.validate(`${kind}.schema.json`, doc)) throw new Error(`${file}: ${ajv.errorsText()}`);
+    };
+    let examples = 0;
+    for await (const name of new Bun.Glob("examples/**/*.{yaml,yml}").scan({ cwd: repoRoot })) {
+      if (/^opentp\.cli\.ya?ml$/.test(path.basename(name))) continue;
+      check(parseYaml(readFileSync(path.join(repoRoot, name), "utf8")), name);
+      examples++;
+    }
+    expect(examples).toBeGreaterThanOrEqual(16);
+    let full = 0;
+    const docs = new Bun.Glob("docs/**/*.md").scanSync({ cwd: repoRoot, onlyFiles: true });
+    for (const name of ["README.md", ...docs]) {
+      const text = readFileSync(path.join(repoRoot, name), "utf8");
+      for (const block of text.matchAll(/^ *\x60{3}ya?ml *\r?\n([\s\S]*?)^ *\x60{3}/gm)) {
+        const doc = parseYaml(block[1]);
+        if (!doc || typeof doc !== "object" || !("opentp" in doc)) continue;
+        if (!("event" in doc || "dict" in doc || ("info" in doc && "spec" in doc))) continue;
+        check(doc, name);
+        full++;
+      }
+    }
+    expect(full).toBeGreaterThanOrEqual(8);
+    const sample = parseYaml(readFileSync(path.join(repoRoot, SIMPLE_EVENT), "utf8")) as { event: { lifecycle: object } };
+    sample.event.lifecycle = { status: "deprecated", deprecatedAt: "2000-02-29" };
+    check(sample, SIMPLE_EVENT);
+    sample.event.lifecycle = { status: "deprecated", deprecatedAt: "1900-02-29" };
+    expect(ajv.validate("event.schema.json", sample)).toBe(false);
+    expect(ajv.errors?.some((issue) => issue.keyword === "format")).toBe(true);
+  });
+
+  test("all shared trees have the expected per-document Draft 7 verdicts and real source locations", async () => {
+    const schemas = await loadSchemas(path.join(repoRoot, "schemas"));
+    const ajv = draft7(schemas);
+    const corpus = JSON.parse(readFileSync(path.join(repoRoot, "conformance/cases.json"), "utf8"));
+    expect(corpus.specVersion).toBe("2026-12");
+    expect(corpus.cases.length).toBeGreaterThanOrEqual(145);
+    const ids = new Set<string>();
+    for (const entry of corpus.cases) {
+      expect(ids.has(entry.id)).toBe(false);
+      ids.add(entry.id);
+      if (!entry.structural.includes("opentp.yaml")) {
+        expect(entry.files["opentp.yaml"].opentp).toBe(corpus.specVersion);
+      }
+      const failed: string[] = [];
+      for (const [file, value] of Object.entries(entry.files)) {
+        const document = typeof value === "string" ? parseYaml(value) : value;
+        const kind = file === "opentp.yaml" ? "opentp" : Object.hasOwn(document as object, "dict") ? "dict" : "event";
+        const issues = validateNode(document, `${kind}.schema.json`, schemas);
+        const valid = ajv.validate(`${kind}.schema.json`, document);
+        expect({ id: entry.id, file, valid }).toEqual({ id: entry.id, file, valid: !entry.structural.includes(file) });
+        if (issues.length) failed.push(file);
+      }
+      expect({ id: entry.id, failed: failed.sort() }).toEqual({ id: entry.id, failed: entry.structural.toSorted() });
+      expect(entry.result === "structure").toBe(failed.length > 0);
+      for (const source of entry.sources ?? []) {
+        let node = entry.files[source.file];
+        expect(node).toBeDefined();
+        for (const segment of source.segments) {
+          expect(Object.hasOwn(node, segment)).toBe(true);
+          node = node[segment];
+        }
+      }
+    }
   });
 });

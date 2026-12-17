@@ -1,0 +1,5 @@
+# The fixtures exercise literal YAML edits and are compared with the CLI bundle.
+*.yaml text eol=lf
+*.yml text eol=lf
+*.json text eol=lf
+*.md text eol=lf

@@ -66,15 +66,15 @@ An event field that is neither in the catalog nor a common field is an error (cl
 
 ## Format Version
 
-Current specification version: **2026-09**
+This page describes the **2026-12 draft**. The published release is **2026-09**. Work on a copy with a draft-enabled validator and the five schemas from this checkout.
 
-All OpenTrackPlan files declare their format version:
+All plan, event and dictionary files require the same top-level format declaration.
 
 ```yaml
-opentp: 2026-09
+opentp: 2026-12
 ```
 
-Changes and migration notes for every version: [CHANGELOG.md](https://github.com/opentrackplan/opentp-spec/blob/main/CHANGELOG.md).
+The header travels with the document. An event can omit `taxonomy` when the path provides everything required. The header, key and payload stay mandatory. Read the [event and path rules](./semantics.md#paths-and-taxonomy) and [CHANGELOG.md](https://github.com/opentrackplan/opentp-spec/blob/main/CHANGELOG.md).
 
 ## Versioning
 
@@ -120,7 +120,7 @@ Schema URLs:
 | Field (shared) | `https://opentp.dev/schemas/latest/field.schema.json` |
 | Version (shared) | `https://opentp.dev/schemas/latest/version.schema.json` |
 
-Replace `latest` with a version (for example `2026-09`) to pin it.
+Replace `latest` with a published version such as `2026-09` to pin it. Draft URLs become available only after release.
 
 ## Getting Started
 

@@ -4,9 +4,10 @@ Event files define individual analytics events with taxonomy metadata and payloa
 
 ## Example
 
+This example uses the local December schemas. The published `latest` URLs still describe September.
+
 ```yaml
-# yaml-language-server: $schema=https://opentp.dev/schemas/latest/event.schema.json
-opentp: 2026-09
+opentp: 2026-12
 
 event:
   key: auth::login_button_click
@@ -39,7 +40,7 @@ event:
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `opentp` | string | Yes | Format version: `2026-09` |
+| `opentp` | string | Yes | Format version: `2026-12` |
 | `event` | object | Yes | Event definition |
 | `x-*` | any | No | Extensions |
 
@@ -49,7 +50,7 @@ event:
 |-------|------|----------|-------------|
 | `key` | string | Yes | Unique event identifier (opaque string) |
 | `lifecycle` | object | No | Event status |
-| `taxonomy` | object | Yes | Metadata fields |
+| `taxonomy` | object | No | Metadata supplied by the file. Omission starts with an empty map before extracting the path. |
 | `payload` | object | Yes | Analytics data |
 | `aliases` | array | No | Previous event keys |
 | `ignore` | array | No | Skip specific validations |
@@ -59,7 +60,7 @@ event:
 
 ### event.key
 
-`event.key` is an opaque string identifier that must be unique within the tracking plan.
+`event.key` is a required nonblank opaque string. It must be unique across canonical keys and aliases in the entire plan. It can contain `::`. Spelling and case are significant.
 
 Portable constraints for keys can be configured in `opentp.yaml` via `spec.events.key` (constraints only). Key generation is not part of the specification (see [opentp.yaml](./opentp-yaml.md#eventskey-constraints-only)).
 
@@ -83,7 +84,7 @@ Lifecycle fields:
 | `status` | string | `active`, `deprecated`, or `draft` |
 | `deprecatedAt` | string (date) | Date when the event was deprecated (RFC 3339 full-date, quoted: `"2025-01-31"`) |
 | `deprecatedReason` | string | Reason for deprecation |
-| `replacedBy` | string | Key of the replacement event |
+| `replacedBy` | string | Existing canonical key of a different event. Chains must end without cycles. |
 
 `lifecycle.status` is documentation: it does not exempt the event from any rule. A deprecated event still describes hits that old builds send.
 
@@ -96,8 +97,20 @@ taxonomy:
   action: User clicks the login button
 ```
 
-If a taxonomy field is present in `spec.paths.events.template` (for example `{area}/{event}.yaml`),
-its value is extracted from the event file path and does not need to be duplicated in `event.taxonomy`.
+Omit `taxonomy` or write `taxonomy: {}` when the file path supplies all required metadata. A missing required body field still fails. An explicit `null`, an unknown name or a body value that differs from the typed path capture is invalid. With `{area}/{name}.yaml` and a string `area`, `events/001/login.yaml` supplies `"001"`. An integer `area` would supply `1`.
+
+This is a complete event for a plan with those two taxonomy fields, a target and a string `event_name` in the catalog.
+
+```yaml
+opentp: 2026-12
+event:
+  key: auth::login
+  payload:
+    schema:
+      event_name: { value: login }
+```
+
+See [Paths and taxonomy](../semantics.md#paths-and-taxonomy) for the matching and type conversion rules.
 
 ### event.payload
 
@@ -140,7 +153,7 @@ The normative selector → target algorithm is in [Semantics](../semantics.md#pa
 
 For each selector/target payload definition you can choose:
 
-- **Unversioned**: `{ schema, meta? }`
+- An unversioned definition has `schema` and optional `meta` or `$ref`.
 - **Versioned**: `{ current, <versions>, <aliases> }`
 
 #### Unversioned payload
@@ -172,9 +185,11 @@ payload:
           enum: [email, google]
 ```
 
-Aliases (tags) and `$ref`:
+A string `current` selects the implicit versioned form. A target called `current` remains usable with an object value in map form. `schema` is reserved. A qualified reference addresses a payload key exactly as written, before group expansion.
 
-- Version keys are entries with object values (payload versions); aliases/tags are entries with string values pointing to other keys.
+- Each version or alias has a nonblank local name. Reserve `schema`, `current` and the separator `::`. A named version called `__unversioned__` keeps its name. An unversioned definition has no name that can be referenced.
+- A local alias has a string value. It may point to a local version or local alias. Reject every missing reference or cycle, including unused aliases.
+- A qualified `$ref` may cross payload definitions within this event. Only the event schema travels across it. Apply the destination target's common fields. In an implicit definition `all::v` has the same meaning as `v`.
 - `current` may be a version key or an alias/tag; it must resolve to a version key. It is what new code sends; every version remains a valid shape of the event.
 - `$ref` derives schema from another version (same payload key or `otherPayloadKey::versionKey`). A derived version may change values freely, but not a field's `type`, and it cannot weaken `required`. See [Semantics](../semantics.md#derived-versions-ref) for the full resolution rules.
 - A version marked `meta.deprecated` is exempt from `policy`: use it for history, such as an old build that did not send a field yet.
@@ -342,7 +357,7 @@ Other masker ids are tooling-defined.
 
 ### event.aliases
 
-Track previous event keys for migrations:
+A previous canonical key may become an alias after the original file is retired. Each alias has one owner. It cannot repeat, refer to itself or shadow another event. When both files remain, use `lifecycle.replacedBy` on the predecessor. See [Event keys and history](../semantics.md#event-keys-and-history).
 
 ```yaml
 aliases:
@@ -367,10 +382,10 @@ ignore:
 Path forms (normative core; tools may support more):
 
 - `key` or `event.key` — key checks (constraints and tool key checks such as a generated-key mismatch)
-- `opentp` — the version check of this file
+- `opentp` is obsolete and grants no exception. Keep existing reasons for review.
 - `taxonomy.<field>` — checks on a taxonomy field or fragment (on a composite field, also its fragments)
 - `payload::<field>` — field-level checks of a payload field on every target and version (the only form for a field name that contains `.`)
 - `payload.<field>` — the same (later segments, such as `payload.<field>.value`, are ignored)
 - `payload.<target>.schema.<field>` or `payload.<target>.<version>.schema.<field>` — the same: the field after the first `.schema.` is silenced on every target and version
 
-Unknown fields, `policy` in an event, contradictions of `required: false`, type conflicts (including keywords that do not fit the inherited type), changes to a fixed value, YAML merge keys (`<<`), payload resolution errors and problems in `opentp.yaml` can never be ignored. An ignore path that matches nothing is not an error. Full rules: [Ignore](../semantics.md#ignore).
+A payload exception can waive a membership or policy check on the event. The resulting definition must still be internally consistent. Mandatory headers, structural errors, path conflicts, duplicate names, bad references, incompatible dictionaries, impossible bounds, invalid examples and illegal final choices always fail. See [Ignore](../semantics.md#ignore) for the complete rules.

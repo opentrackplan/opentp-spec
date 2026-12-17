@@ -18,7 +18,8 @@ Thank you for your interest in contributing to the OpenTrackPlan specification!
 4. Test your changes (requires Bun 1.4.2 or later; older Bun versions cannot read `bun.lock`)
    - Run `bun install --frozen-lockfile` once
    - Run `bun scripts/validate.ts` (checks the schemas, examples and docs snippets)
-   - Run `bun test scripts/validate.test.ts`
+   - Run `bun test scripts/validate.test.ts` for both the subset validator and Ajv Draft 7 checks.
+   - For a format change, include positive and negative [conformance cases](conformance/README.md) with the expected outcomes.
 5. Commit with clear messages
 6. Push to your fork
 7. Open a Pull Request

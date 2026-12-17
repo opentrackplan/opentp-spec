@@ -5,7 +5,7 @@ The main configuration file defines your tracking plan structure (paths), target
 ## Minimal Example
 
 ```yaml
-opentp: 2026-09
+opentp: 2026-12
 
 info:
   title: My Tracking Plan
@@ -53,7 +53,7 @@ Every event of this plan sends `event_name` and must set its value; events may a
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `opentp` | string | Yes | Format version: `2026-09` |
+| `opentp` | string | Yes | Format version: `2026-12` |
 | `info` | object | Yes | Project metadata: `title`, `version` (a string), `description`, `contact` (list of strings) |
 | `spec` | object | Yes | Tracking plan specification |
 | `x-*` | any | No | [Extensions](#extensions) |
@@ -70,7 +70,7 @@ spec:
       root: /dictionaries
 ```
 
-Roots are relative to the directory of `opentp.yaml`; a leading `/` means that directory, not the filesystem root.
+Resolve both roots relative to the directory containing `opentp.yaml`. A leading `/` denotes that directory. Use distinct roots. When they are nested, the closest root owns the file. For example, with event root `/` and dictionary root `/dict`, `dict/colors.yaml` is a dictionary even when it matches the event template.
 
 ### paths.events
 
@@ -84,24 +84,11 @@ If a field is present in the path template, it does not need to be duplicated in
 
 #### paths.events.template syntax
 
-`template` is a placeholder-based path template. Placeholders are written as `{fieldId}` where `fieldId` matches:
+Use a path relative to `paths.events.root` with `/` separators and a lowercase `.yaml` or `.yml` extension. An event must match the complete template. Each placeholder names a declared top-level taxonomy field. Include at least one, use it once, and separate adjoining captures with literal text.
 
-- `/^[A-Za-z_][A-Za-z0-9_]*$/`
+The grammar allows Unicode identifiers, `_` and `$`. Surrounding whitespace inside the braces is ignored. Transforms belong to tool settings. Matching is case-sensitive and captures take the shortest nonempty value that permits the rest to match. A path capture cannot span `/`. The two lowercase extensions are equivalent. Two files at one logical path are an error. Tools report skipped YAML files, including uppercase lookalikes.
 
-Rules:
-
-- `fieldId` should be a taxonomy field key defined under `spec.events.taxonomy` (for example `area`, `event`).
-- Matching is performed against the event file path **relative to** `paths.events.root` (no leading slash).
-- Placeholders match a single path segment (they do not span `/`).
-- This is **not** a regex: no wildcards, no transforms, and no special escaping rules are defined.
-- A template that ends in `.yaml` or `.yml` matches files with either extension.
-- When a path matches, the extracted values are added to `event.taxonomy` (tooling may treat mismatches as errors if the event file also specifies the same keys).
-
-Example:
-
-- `root: /events`
-- `template: "{area}/{event}.yaml"`
-- Event file: `events/auth/login_click.yaml` → extracts `area=auth`, `event=login_click`
+With `root: /events` and `template: "{area}/{event}.yaml"`, the path `events/auth/login_click.yml` yields `area=auth` and `event=login_click`. A repeated body value must match the typed capture. See [Paths and taxonomy](../semantics.md#paths-and-taxonomy).
 
 ### paths.dictionaries
 
@@ -248,7 +235,7 @@ Composite template syntax:
 - Tooling extracts fragments by matching the composite field value against the `template`, treating placeholders as captures and all other text as literal.
 - If the value does not match the template, tooling should treat it as a validation error.
 - Each fragment id should appear exactly once in the template.
-- Fragment ids become taxonomy keys and should not collide with other taxonomy field ids.
+- Each fragment has one owner. A fragment id cannot share a name with any top-level taxonomy field or another fragment. Composite captures follow the same rules as path captures except that they may contain `/`.
 
 ```yaml
 taxonomy:
@@ -295,7 +282,7 @@ payload:
 
 Notes:
 
-- `payload.targets` defines selector groups. `all` is required and reserved: the canonical, non-empty list of target ids (unique, non-empty strings). Other selector groups list only ids from `all`.
+- `payload.targets.all` is the nonempty list of unique concrete target IDs. Other groups can contain only those IDs. A group and an ID cannot share a name. Using an empty group is an error. Reserve `all` for the full group and `schema` for implicit payloads. Names must be nonblank, cannot contain `::` and cannot end in `:`. An object-valued `current` remains legal in a payload map.
 - In event files, payload keys can be selectors (keys from `payload.targets`) or direct target IDs (values from `payload.targets.all`), but each target ID must be covered at most once per event (no overlaps).
 - `payload.schema` is the **catalog**: every field events may use. Being in the catalog does not put a field into an event; an event lists the catalog fields it uses. It is optional (default `{}`).
 - A catalog field needs `type`; an array field also needs `items`.

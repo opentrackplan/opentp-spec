@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://opentp.dev/schemas/2026-09/opentp.schema.json",
+  "$id": "https://opentp.dev/schemas/2026-12/opentp.schema.json",
   "title": "OpenTrackPlan Configuration",
   "description": "Schema for opentp.yaml - the main configuration file of a tracking plan",
   "type": "object",
@@ -79,6 +79,7 @@
         },
         "targets": {
           "type": "object",
+          "propertyNames": { "$ref": "#/definitions/selector" },
           "description": "Common fields per target. Keys are 'all' (fields common to every target) or target ids from spec.events.payload.targets.all (checked by validators).",
           "additionalProperties": {
             "$ref": "#/definitions/targetConfig"
@@ -108,6 +109,7 @@
             },
             "taxonomy": {
               "type": "object",
+              "propertyNames": { "pattern": "\\S" },
               "description": "Taxonomy fields definition",
               "additionalProperties": {
                 "$ref": "#/definitions/taxonomyField"
@@ -124,7 +126,8 @@
               "properties": {
                 "targets": {
                   "type": "object",
-                  "description": "Target ids and selector groups. 'all' is required and reserved: the canonical list of target ids. Other keys are selector groups of ids from 'all'.",
+                  "description": "The all group lists every target id. Other groups can contain only those ids and cannot share a name with an id. A selected group must have a member.",
+                  "propertyNames": { "$ref": "#/definitions/selector" },
                   "required": ["all"],
                   "properties": {
                     "all": {
@@ -132,21 +135,17 @@
                       "description": "Every target id of the plan",
                       "minItems": 1,
                       "uniqueItems": true,
-                      "items": {
-                        "type": "string",
-                        "minLength": 1
-                      }
+                      "items": { "$ref": "#/definitions/targetId" }
                     }
                   },
                   "additionalProperties": {
                     "type": "array",
-                    "items": {
-                      "type": "string"
-                    }
+                    "items": { "$ref": "#/definitions/targetId" }
                   }
                 },
                 "schema": {
                   "type": "object",
+                  "propertyNames": { "pattern": "\\S" },
                   "description": "Field catalog: every field that events may use (being in the catalog does not put a field into an event). Optional; defaults to {}.",
                   "additionalProperties": {
                     "$ref": "field.schema.json#/definitions/catalogField"
@@ -179,6 +178,18 @@
     }
   },
   "definitions": {
+    "selector": {
+      "type": "string",
+      "description": "Payload key. Only the full group may use all. A name cannot contain :: or end in a colon.",
+      "pattern": "\\S",
+      "not": { "anyOf": [{ "const": "schema" }, { "pattern": "::|:$" }] }
+    },
+    "targetId": {
+      "allOf": [
+        { "$ref": "#/definitions/selector" },
+        { "not": { "const": "all" } }
+      ]
+    },
     "eventsPathConfig": {
       "type": "object",
       "description": "Path configuration for event files",
@@ -194,7 +205,7 @@
         },
         "template": {
           "type": "string",
-          "description": "Path template using taxonomy fields (e.g. '{area}/{event}.yaml')"
+          "description": "Path template using at least one declared taxonomy field (e.g. '{area}/{event}.yaml')"
         },
         "x-opentp": {
           "not": {},
@@ -270,6 +281,7 @@
         },
         "schema": {
           "type": "object",
+          "propertyNames": { "pattern": "\\S" },
           "description": "Common fields: part of every event on this target (or on every target, for 'all'). Merged catalog -> all -> <targetId> -> event.",
           "additionalProperties": {
             "$ref": "field.schema.json"
@@ -434,6 +446,7 @@
         },
         "fragments": {
           "type": "object",
+          "propertyNames": { "pattern": "\\S" },
           "description": "Sub-fields for composite fields",
           "minProperties": 1,
           "additionalProperties": {
@@ -556,6 +569,7 @@
         },
         "schema": {
           "type": "object",
+          "propertyNames": { "pattern": "\\S" },
           "description": "Additional PII metadata fields (validated by tooling)",
           "additionalProperties": {
             "$ref": "#/definitions/piiMetaField"

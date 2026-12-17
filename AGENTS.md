@@ -245,8 +245,8 @@ As of 2026-10-03 all 54 blocks check clean (7 full files, 47 fragments). Two are
 
 ## CI
 
-`.github/workflows/validate.yml` runs on push or PR to `main`/`master`, on `workflow_dispatch`, and as a reusable workflow (`workflow_call`) from `release.yml`:
-- ubuntu-latest, `actions/checkout@v4`, `oven-sh/setup-bun@v2` with `bun-version: '1.4.2'`;
+`.github/workflows/validate.yml` runs on pushes to `main`, `master` and `ci/**`, on pull requests targeting `main` or `master`, on manual dispatch and as a reusable workflow from `release.yml`.
+- Ubuntu 26.04 with pinned releases of `actions/checkout` and `oven-sh/setup-bun` and Bun 1.4.2.
 - `bun install --frozen-lockfile`, `bun scripts/validate.ts`, `bun test scripts/validate.test.ts`.
 
 CI does not run a TypeScript type-check, a real JSON-Schema engine (Ajv), a link check, the reference CLI on the examples, or a schema-URL smoke test.

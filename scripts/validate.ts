@@ -13,7 +13,7 @@
  * This intentionally implements only the subset of JSON Schema used by opentp-spec. A schema that
  * uses anything else fails at load instead of being ignored.
  *
- * YAML is parsed with the npm `yaml` package (the parser of the reference CLI) with its defaults:
+ * YAML is parsed with the npm `yaml` package with its defaults:
  * YAML 1.2 core schema, duplicate keys are errors, merge keys (`<<`) are plain keys.
  */
 
@@ -825,7 +825,7 @@ export async function validateRepo(repoRoot: string): Promise<ValidationResult> 
       }
 
       const schemaName = pickSchema(doc, "");
-      if (!schemaName) continue; // a fragment: parsed only (checked by hand; see AGENTS.md)
+      if (!schemaName) continue; // The conformance tests also wrap each documentation fragment.
       markdownBlocksValidated += 1;
 
       const errs = validate(doc, schemas[schemaName], "root", { schemaName }, schemas);

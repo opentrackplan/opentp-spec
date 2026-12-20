@@ -6,7 +6,7 @@ This repo is the source of truth for the **OpenTrackPlan file format**: JSON Sch
 
 - **English only** in code, comments, docs, examples and commit messages.
 - **Do not commit, tag or push unless the user asks.** A pushed tag is permanent: jsDelivr caches it as immutable, and the next rule forbids moving it. Run every check before proposing `git tag`.
-- **Never move, delete or re-push a published tag** (`2025-06`, `2025-12`, `2026-01`, and `2026-09`). jsDelivr serves tagged files with `cache-control: ... max-age=31536000, immutable`, so a moved tag never propagates and clients end up with different files.
+- **Never move, delete or re-push a published tag** (`2025-06`, `2025-12`, `2026-01`, `2026-09` and `2026-11`). jsDelivr serves tagged files with `cache-control: ... max-age=31536000, immutable`, so a moved tag never propagates and clients end up with different files.
 - **Published versions are immutable.** Every format change goes into the next `YYYY-MM` version and its `CHANGELOG.md` entry. The in-place amendment of `2026-01` (`27b1a4c`, 2026-06-20) is recorded as a one-time exception; do not repeat it.
 - **Change things together.** A format change touches `schemas/`, `docs/` (normative rules in `docs/semantics.md`), `examples/`, `README.md` and `CHANGELOG.md` in the same change. Docs snippets must match the schemas, and examples must match both the schemas and the validator-only rules.
 - **Only use JSON-Schema keywords that `scripts/validate.ts` implements** (see the subset below). The checker throws at load on any other keyword, on a keyword value of the wrong type (for example `minItems: "1"` or a draft-04 boolean `exclusiveMinimum`), on `$id`/`$schema` below a file's root, on a validation keyword next to `$ref`, and on a `$ref` that does not resolve or whose file part contains `/`. Extend the validator and add a test in the same change if you need more.
@@ -16,13 +16,13 @@ This repo is the source of truth for the **OpenTrackPlan file format**: JSON Sch
 - Every YAML block in `README.md` and `docs/` must be valid 2026-12, or be directly preceded by `<!-- invalid: <expected error substring> -->`.
 - Prefer the minimal form in docs and examples (implicit payload, unversioned, event fields without `type`). Show the expanded form only where it is the topic.
 
-## Status (2026-12-17)
+## Status (2026-12-20)
 
 | Item | Value |
 |---|---|
 | Release candidate | `2026-12` in schemas, examples, conformance cases and docs. Keep notes under `[Unreleased]` until publication. |
-| Published version | `2026-09` at `202598b`. The public `/schemas/latest/` and CLI 0.12.1 still use September. |
-| Published tags | lightweight `2025-06` = `edb81d0`, `2025-12` = `b0741fd`, `2026-01` = `27b1a4c`; annotated `2026-09` = `202598b`. From `2026-09` on, tags are annotated |
+| Published version | `2026-11` at `07a07ce`. Use the published schemas with CLI 0.17.0 until the new readers ship. |
+| Published tags | lightweight `2025-06` = `edb81d0`, `2025-12` = `b0741fd`, `2026-01` = `27b1a4c`; annotated `2026-09` = `202598b`, `2026-11` = `07a07ce`. From `2026-09` on, tags are annotated |
 | Version format | `YYYY-MM` with a real month: `^[0-9]{4}-(0[1-9]\|1[0-2])$`, plus `"const": "2026-12"` in `schemas/version.schema.json` |
 | Branch / remote | `main` and CI branches under `ci/**`. Public remote `git@github.com:opentrackplan/opentp-spec.git` |
 | Toolchain | Bun `1.4.2` in CI; the checks require Bun 1.4.2 or later (`package.json` `"packageManager": "bun@1.4.2"`; older Bun cannot read `bun.lock` and `--frozen-lockfile` fails). Use `bun.lock` for YAML, Ajv and ajv-formats. No tsconfig |
@@ -30,7 +30,7 @@ This repo is the source of truth for the **OpenTrackPlan file format**: JSON Sch
 | Missing | Issue/PR templates |
 | License | Apache-2.0 |
 
-History: `CHANGELOG.md` has every version since `2025-06` with migration tables (2025-12 to 2026-01, 2026-01 to 2026-09 and both routes to 2026-12). Before `2025-06` the repo used semver with unversioned `$id`s.
+History: `CHANGELOG.md` has every version since `2025-06` with migration tables (2025-12 to 2026-01, 2026-01 to 2026-09, 2026-09 to 2026-11 and 2026-11 to 2026-12). Before `2025-06` the repo used semver with unversioned `$id`s.
 
 ## Repo layout (all tracked files)
 
@@ -65,17 +65,17 @@ Run all commands with cwd = the repo root (`opentp-spec/`).
 
 ```bash
 bun install --frozen-lockfile        # once, with Bun 1.4.2 or later; installs locked validation dependencies
-bun scripts/validate.ts              # expect: "INFO: extracted 55 YAML code blocks from markdown; validated 8 as full files; 2 marked invalid." then "OK: ..."; exit 0
-bun test scripts/validate.test.ts    # expect: 87 pass, 0 fail
+bun scripts/validate.ts              # expect: "INFO: extracted 52 YAML code blocks from markdown; validated 9 as full files; 2 marked invalid." then "OK: ..."; exit 0
+bun test scripts/validate.test.ts    # expect: 92 pass, 0 fail
 git grep -n "2026-01" -- . ':!CHANGELOG.md' ':!AGENTS.md'   # expect: only history mentions (no current version strings)
 ```
 
-The counts are as of 2026-12-17; update them when docs or tests change. An unexpected drop in "validated" means a full-file block stopped being recognised.
+The counts are as of 2026-12-20; update them when docs or tests change. An unexpected drop in "validated" means a full-file block stopped being recognised.
 
 Cross-check the matching Rust CLI candidate 0.18.0. Older readers reject December headers.
 
 ```bash
-(cd ../opentp-cli && cargo build --locked --release && cargo test --locked --test spec_2026_11)
+(cd ../opentp-cli && cargo build --locked --release && cargo test --locked --test spec_2026_11 --test spec_2026_12)
 diff -r -x .DS_Store schemas ../opentp-cli/schemas/spec-2026-12
 cmp conformance/cases.json ../opentp-cli/tests/data/spec-2026-12.json
 for plan in simple full extensions path-only orchard labels
@@ -195,7 +195,7 @@ The schemas cover each file's shape; `docs/semantics.md` defines the rest. In sh
 
 ### For implementers (reference CLI)
 
-- The Rust CLI bundles schema copies. September and November use separate profiles. The root header selects the profile. See `src/validation/`, `src/resolver/` and `src/migrate/` in the CLI.
+- The Rust CLI bundles schema copies. September, November and December use separate profiles. The root header selects the profile. See `src/validation/`, `src/resolver/` and `src/migrate/` in the CLI.
 - The CLI owns `opentp.cli.yaml` and its schema. Keep tool settings out of plan examples.
 - See `conformance/README.md` for the portable corpus and its sibling tests.
 - Use YAML 1.2 Core. Check both npm `yaml` (spec tests) and the Rust parser. Tools with YAML 1.1 defaults may treat `yes`, `no` and dates differently.
@@ -215,7 +215,7 @@ The schemas cover each file's shape; `docs/semantics.md` defines the rest. In sh
    - every block must parse;
    - blocks that `pickSchema` recognises as full files must match their schema;
    - a block directly preceded by `<!-- invalid: <text> -->` (only whitespace between) must fail with an error (or parse error) that contains `<text>` if it is a full file; a marked fragment is skipped;
-   - fragments are only parsed (check them by hand, below). A fence with an info string after `yaml`, or with an indented closing fence, is not extracted correctly.
+   - the standalone command only parses fragments. The test suite also wraps each fragment in context and validates it using the subset checker and Ajv. Review the context when updating an example. A fence with an info string after `yaml`, or with an indented closing fence, is not extracted correctly.
 
 `main()` takes the parent of `scripts/` as the repo root, so the script can run from any cwd. `validateRepo(root)` needs `README.md`, `schemas/`, `examples/` and `docs/` (the tests copy exactly these).
 
@@ -334,9 +334,9 @@ Pushing opentp-website `main` is the production deploy (Cloudflare Pages Git int
 ## Known issues & traps (verified 2026-10-03)
 
 - **The schemas cannot check everything.** Closed vocabulary, inherited types (and the type-dependent keywords of event fields that inherit their type), the merge rules, presence across layers, policy, types, code-facing names and overlap are validator-only rules. `validate.ts` never merges layers, so an example can pass it and still fail the CLI: reason through the rules (or run the CLI) when you change `examples/full`.
-- **Fragments are checked by hand** (47 of 52 blocks). A fragment that is wrong but parses passes CI.
+- **Documentation fragments.** The conformance tests wrap each data block. Review the context in `scripts/validate.test.ts` when a new kind of partial example appears. Schema validation cannot prove cross-file references.
 - **Older tags are frozen as published:** `2025-06` through `2026-01` declare the non-canonical `$schema` `https://json-schema.org/draft-07/schema#` (Ajv 8 with defaults fails on it) and do not pin their version, so they accept files of other versions.
-- **Masker id `star`** is called "built-in" in `docs/schema/events.md`, but no tool implements masking.
+- **Masking is metadata.** The CLI does not implement a runtime masker. Keep examples synthetic and document which component performs any transformation.
 
 ## Definition of done
 

@@ -354,8 +354,10 @@ user_id:
     jira: ANALYTICS-123
 ```
 
-The specification defines a built-in masker id `star` that replaces the value with asterisks.
-Other masker ids are tooling-defined.
+The `star` identifier describes a request to replace the value with asterisks.
+Other masker IDs are tooling-defined. A plan records metadata only. Configure the
+application or processing pipeline to apply the transformation. The reference CLI
+does not mask live values on their way to the tracker.
 
 ### event.aliases
 

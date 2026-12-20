@@ -520,6 +520,86 @@ describe("2026-12 conformance", () => {
     return ajv;
   }
 
+  test("schema-check the published YAML fragments in context with both readers", async () => {
+    const schemas = await loadSchemas(path.join(repoRoot, "schemas"));
+    const ajv = draft7(schemas);
+    const files = ["README.md", ...new Bun.Glob("docs/**/*.md").scanSync({ cwd: repoRoot })];
+    const basePlan = {
+      opentp: "2026-12", info: { title: "Documentation", version: "1" },
+      spec: {
+        paths: { events: { root: "/events", template: "{area}/{event}.yaml" } },
+        events: {
+          taxonomy: { area: { type: "string" }, event: { type: "string" } },
+          payload: { targets: { all: ["web", "ios", "android"], mobile: ["ios", "android"] } },
+        },
+      },
+    };
+    type Fragment = Record<string, unknown>;
+    function planPart(part: Fragment): Fragment & { events?: Fragment } {
+      if ("spec" in part) return part.spec as Fragment;
+      if ("jira-key" in part) return { checks: part };
+      if ("application_id" in part) return { targets: { all: { schema: part } } };
+      if ("schema" in part) return { events: { payload: { ...basePlan.spec.events.payload, ...part } } };
+      if ("action" in part) return { events: { taxonomy: part } };
+      return { events: part };
+    }
+    const wrap = (file: string, part: Fragment) => {
+      if ("opentp" in part) {
+        if ("event" in part) return ["event", part] as const;
+        if ("type" in part) return ["type", part] as const;
+        return ["opentp", { ...basePlan, ...part }] as const;
+      }
+      if ("spec" in part || file.endsWith("opentp-yaml.md") || "jira-key" in part
+        || "application_id" in part || "schema" in part) {
+        const fragment = planPart(part);
+        const events = { ...basePlan.spec.events, ...fragment.events };
+        return ["opentp", { ...basePlan, spec: { ...basePlan.spec, ...fragment, events } }] as const;
+      }
+      const event = (part.event as Fragment | undefined) ?? (["payload", "taxonomy", "ignore", "aliases", "lifecycle"]
+        .some(k => k in part) ? part : { payload: { schema: part } });
+      return ["event", { opentp: "2026-12", event: { key: "auth::login", payload: { schema: {} }, ...event } }] as const;
+    };
+    let nodes = 0;
+    let comments = 0;
+    const markers: string[] = [];
+    for (const file of files) {
+      const source = readFileSync(path.join(repoRoot, file), "utf8");
+      for (const match of source.matchAll(/```ya?ml\r?\n([\s\S]*?)\r?\n```/g)) {
+        const part = parseYaml(match[1]);
+        if (part === null) {
+          expect(match[1].split(/\r?\n/).every(line => /^\s*(#|$)/.test(line))).toBe(true);
+          comments++;
+          continue;
+        }
+        const marker = source.slice(0, match.index).match(/<!-- invalid: (.*?) -->\s*$/)?.[1];
+        const [kind, doc] = wrap(file, part as Fragment);
+        const ref = kind + ".schema.json";
+        const location = file + ":" + source.slice(0, match.index).split("\n").length;
+        const errors = validateNode(doc, ref, schemas);
+        const valid = ajv.validate(ref, doc);
+        if (marker) markers.push(marker);
+        if (marker === "required: false contradicts value") {
+          expect(errors.length, location).toBeGreaterThan(0);
+          expect(valid, location).toBe(false);
+        } else {
+          expect(errors, location).toEqual([]);
+          expect(valid, location + " " + ajv.errorsText()).toBe(true);
+          if (marker === "covered more than once") {
+            // Both maps are well-formed. The negative example violates the
+            // cross-file rule that one target may occur in only one selector.
+            const targets = basePlan.spec.events.payload.targets;
+            const uses = Object.keys((part as {payload: Fragment}).payload).flatMap(k => targets[k as keyof typeof targets]);
+            expect(new Set(uses).size, location).toBeLessThan(uses.length);
+          }
+        }
+        nodes++;
+      }
+    }
+    expect(markers.sort()).toEqual(["covered more than once", "required: false contradicts value"]);
+    const report = await validateRepo(repoRoot);
+    expect(nodes + comments).toBe(report.markdownBlocksExtracted);
+  });
+
   test("only the chosen version is valid in plans, events and types", async () => {
     const schemas = await loadSchemas(path.join(repoRoot, "schemas"));
     const ajv = draft7(schemas);

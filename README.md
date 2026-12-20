@@ -173,9 +173,11 @@ bun scripts/validate.ts             # schemas, examples and docs YAML blocks
 bun test scripts/validate.test.ts   # validator tests and independent Ajv checks
 ```
 
+The test suite also checks the YAML fragments in context, including the two deliberately invalid examples. The CLI checks references and constraints across files.
+
 ## Specification Version
 
-Version **2026-12** makes ambiguous names, inconsistent effective constraints and missing headers hard errors. It keeps short payloads, existing files with empty taxonomy maps and versioned histories. See the [changelog](CHANGELOG.md).
+Version **2026-12** introduces named types, typed composite strings, objects and arrays of records. A type file can replace a November dictionary. The plan header stays mandatory and each event and type declares the same version. Short payloads and version histories remain available. See the [changelog](CHANGELOG.md).
 
 ## Contributing
 

@@ -46,10 +46,33 @@ Run `bun install --frozen-lockfile`, `bun scripts/validate.ts` and
 `bun test scripts/validate.test.ts` with Bun 1.4.2 or newer. These check
 source paths and per-document structural expectations with both the subset
 validator and Ajv Draft 7. The Rust reader exercises semantic
-expectations and projections with `cargo test --locked --test spec_2026_11`
-in the sibling CLI checkout. Copy the file unchanged into the CLI test data
+expectations and projections with `cargo test --locked --test spec_2026_12`
+in the sibling CLI checkout. Copy `cases.json` unchanged to
+`tests/data/spec-2026-12.json` and keep both example traffic files in sync
 when updating the suite. Add a positive control for a rejection rule and keep
 optional tool settings, live webhooks and private plans out of the data.
+
+## Comparison with November
+
+The [November corpus](https://github.com/opentrackplan/opentp-spec/blob/2026-11/conformance/cases.json)
+still exercises its original reader. Of its 145 IDs, 126 retain the same expected
+result category in December. `unusedPii` and `typedPii` now expect `typeConflict`
+when the resolved type is incompatible. The following 17 IDs test the retired
+dictionary syntax. Keep them on the November reader and use these December
+cases to check the corresponding behavior.
+
+| November IDs | December coverage |
+| --- | --- |
+| `dictionary`, `arrayDict`, `narrowDictionary`, `ignoredDictionary` | `noOldKeyword` rejects a second domain keyword. `badAlias` and `badNarrowing` reject incompatible uses. An exception cannot change the type. |
+| `compatibleDictionary`, `itemWidening` | `namedDomain` and `nestedItemOverlay` use a single type identity. A migration tool must flag an integer domain used as a number when conversion would change the generated API. |
+| `brokenDictionary`, `wrongDictionaryVersion`, `missingDictionaryVersion` | `noOldFile`, `wrongTypeVersion` and `missingTypeVersion` check the new document boundary. |
+| `dictVsLength`, `dictInheritedMinimum`, `dictNarrowed` | `typeVsLength`, `narrowType` and `childAlias` exercise finite domains under refinement. |
+| `unknownDictionary`, `unusedDictionary` | `unknownType`, `unusedMissing` and `unusedCycle` exercise missing and unused definitions. |
+| `taxonomyShape`, `fragmentDictionary` | `nonScalarTaxonomy`, `badFragmentType` and `composite` exercise the allowed kinds. |
+| `nestedDictionaries` | `nestedTypes` and `nestedEvents` cover ownership in both directions. |
+
+The December corpus adds 54 IDs. The two example traffic files below are
+independent of the plan cases.
 
 ## Example traffic
 

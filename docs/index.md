@@ -1,6 +1,6 @@
 # OpenTrackPlan Specification
 
-OpenTrackPlan is an open standard for describing tracking plans — a structured way to define, validate, and document analytics events.
+OpenTrackPlan is an open standard for describing tracking plans - a structured way to define, validate, and document analytics events.
 
 ## Problem
 
@@ -33,7 +33,7 @@ my-tracking-plan/
 │   │   └── signup.yaml
 │   └── dashboard/
 │       └── view.yaml
-└── dictionaries/
+└── types/
     ├── taxonomy/
     │   └── areas.yaml
     └── data/
@@ -42,23 +42,23 @@ my-tracking-plan/
 
 ### Taxonomy vs Payload
 
-**Taxonomy** — event metadata for humans:
+**Taxonomy** - event metadata for humans:
 - Folder organization and search
 - Human-readable descriptions
 - Team ownership
 
-**Payload** — data for analytics targets:
+**Payload** - data for analytics targets:
 - What gets sent to Amplitude, GA, Mixpanel
 - Platform-specific schemas
 - Versioned history
 
-These are independent concepts — there's no automatic mapping between them.
+These are independent concepts - there's no automatic mapping between them.
 
 ### Catalog, common fields and events
 
 Payload fields are defined in three places:
 
-- **Catalog** (`spec.events.payload.schema`): every field events may use, with its type, dictionary, constraints and `policy`. Being in the catalog does not put a field into an event.
+- **Catalog** (`spec.events.payload.schema`): every field events may use, with its type, finite domain, constraints and `policy`. Being in the catalog does not put a field into an event.
 - **Common fields** (`spec.targets.all.schema` and `spec.targets.<targetId>.schema`): fields that are part of every event on every target, or on one target.
 - **Events** list the catalog fields they use, and may narrow common fields (for example pin `event_name` with `value`). Event fields inherit their type, so `{}` or `{required: true}` is a complete event field.
 
@@ -66,12 +66,12 @@ An event field that is neither in the catalog nor a common field is an error (cl
 
 ## Format Version
 
-This page describes **OpenTrackPlan 2026-11**. The reference CLI supports this version starting with 0.12.2 and continues to read `2026-09`. Use `opentp migrate --to 2026-11 --dry-run --json` to preview an upgrade on a copy.
+This page describes the **OpenTrackPlan 2026-12 candidate**. The reference CLI supports this version starting with 0.18.0 and continues to read `2026-11` and `2026-09`. Use `opentp migrate --to 2026-12 --dry-run --json` to preview an upgrade on a copy.
 
-All plan, event and dictionary files require the same top-level format declaration.
+All plan, event and type files require the same top-level format declaration.
 
 ```yaml
-opentp: 2026-11
+opentp: 2026-12
 ```
 
 The header travels with the document. An event can omit `taxonomy` when the path provides everything required. The header, key and payload stay mandatory. Read the [event and path rules](./semantics.md#paths-and-taxonomy) and [CHANGELOG.md](https://github.com/opentrackplan/opentp-spec/blob/main/CHANGELOG.md).
@@ -90,7 +90,7 @@ The header travels with the document. An event can omit `taxonomy` when the path
 |------|---------|--------|
 | `opentp.yaml` | Main configuration | [opentp.yaml](./schema/opentp-yaml.md) |
 | `events/*.yaml` | Event definitions | [Event Files](./schema/events.md) |
-| `dictionaries/*.yaml` | Reusable value lists | [Dictionaries](./schema/dictionaries.md) |
+| `types/*.yaml` | Reusable enums, objects, arrays and strings | [Types](./schema/types.md) |
 
 `.yaml` and `.yml` are equivalent everywhere.
 
@@ -107,18 +107,18 @@ All file formats have JSON schemas for validation and IDE autocompletion.
 Add this to your YAML files:
 
 ```yaml
-# yaml-language-server: $schema=https://opentp.dev/schemas/2026-11/opentp.schema.json
+# yaml-language-server: $schema=https://opentp.dev/schemas/2026-12/opentp.schema.json
 ```
 
 Schema URLs:
 
 | Schema | URL |
 |--------|-----|
-| Main config | `https://opentp.dev/schemas/2026-11/opentp.schema.json` |
-| Events | `https://opentp.dev/schemas/2026-11/event.schema.json` |
-| Dictionaries | `https://opentp.dev/schemas/2026-11/dict.schema.json` |
-| Field (shared) | `https://opentp.dev/schemas/2026-11/field.schema.json` |
-| Version (shared) | `https://opentp.dev/schemas/2026-11/version.schema.json` |
+| Main config | `https://opentp.dev/schemas/2026-12/opentp.schema.json` |
+| Events | `https://opentp.dev/schemas/2026-12/event.schema.json` |
+| Types | `https://opentp.dev/schemas/2026-12/type.schema.json` |
+| Field (shared) | `https://opentp.dev/schemas/2026-12/field.schema.json` |
+| Version (shared) | `https://opentp.dev/schemas/2026-12/version.schema.json` |
 
 Pin the URL to the version declared in your file. Use `latest` only to follow the current release. For offline use, keep all five schemas together so their relative references resolve.
 
@@ -127,7 +127,7 @@ Pin the URL to the version declared in your file. Use `latest` only to follow th
 1. Create `opentp.yaml` in your project root
 2. Define your taxonomy, targets and field catalog
 3. Create event files in the `events/` directory that list the fields they use
-4. Use dictionaries for reusable value lists
+4. Use types for reusable value lists
 5. Validate with the [opentp CLI](https://github.com/opentrackplan/opentp-cli)
 
 ## License

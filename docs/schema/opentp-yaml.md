@@ -5,7 +5,7 @@ The main configuration file defines your tracking plan structure (paths), target
 ## Minimal Example
 
 ```yaml
-opentp: 2026-11
+opentp: 2026-12
 
 info:
   title: My Tracking Plan
@@ -53,7 +53,7 @@ Every event of this plan sends `event_name` and must set its value; events may a
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `opentp` | string | Yes | Format version: `2026-11` |
+| `opentp` | string | Yes | Format version: `2026-12` |
 | `info` | object | Yes | Project metadata: `title`, `version` (a string), `description`, `contact` (list of strings) |
 | `spec` | object | Yes | Tracking plan specification |
 | `x-*` | any | No | [Extensions](#extensions) |
@@ -66,11 +66,11 @@ spec:
     events:
       root: /events
       template: "{area}/{event}.yaml"
-    dictionaries:
-      root: /dictionaries
+    types:
+      root: /types
 ```
 
-Resolve both roots relative to the directory containing `opentp.yaml`. A leading `/` denotes that directory. Use distinct roots. When they are nested, the closest root owns the file. For example, with event root `/` and dictionary root `/dict`, `dict/colors.yaml` is a dictionary even when it matches the event template.
+Resolve roots relative to the plan file. A leading `/` denotes that directory. The roots must be distinct. The nearest root owns a file. With events at `/` and types at `/types`, `types/Color.yaml` is a type even if it matches the event template.
 
 ### paths.events
 
@@ -90,12 +90,12 @@ The grammar allows Unicode identifiers, `_` and `$`. Surrounding whitespace insi
 
 With `root: /events` and `template: "{area}/{event}.yaml"`, the path `events/auth/login_click.yml` yields `area=auth` and `event=login_click`. A repeated body value must match the typed capture. See [Paths and taxonomy](../semantics.md#paths-and-taxonomy).
 
-### paths.dictionaries
+### paths.types
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `root` | string | Base directory for dictionaries |
-| _(no other fields)_ |  | A dictionary reference `<dict>` resolves to `<root>/<dict>.yaml` or `<root>/<dict>.yml` |
+| `root` | string | Base directory for [named types](./types.md), default `/types` |
+| _(no other fields)_ | | The reference `type: Color` resolves to `<root>/Color.yaml` or `<root>/Color.yml` |
 
 ## spec.targets
 
@@ -115,8 +115,7 @@ spec:
       title: Every target
       schema:
         application_id:
-          type: string
-          dict: data/application_id
+          type: data/application_id
           policy: fixed
         platform:
           type: string
@@ -139,8 +138,8 @@ spec:
 
 Notes:
 
-- Layers merge in this order: catalog, `spec.targets.all`, `spec.targets.<targetId>`, event. A common field that an event does not list is part of the event as defined here; an event may narrow it (for example set a `value` from the dictionary), but never change its type or a fixed value.
-- Common fields need a `type` after merging (from the catalog, `all` or the target).
+- Layers merge in this order: catalog, `spec.targets.all`, `spec.targets.<targetId>`, event. A common field that an event does not list is part of the event as defined here; an event may narrow it (for example set a `value` from the type), but never change its type or a fixed value.
+- Common fields need a resolved `type` after merging (from the catalog, `all` or the target).
 - `required: true` on a common field means present in every hit of that target.
 
 ## spec.checks
@@ -193,8 +192,7 @@ Defines metadata fields for organizing events.
 taxonomy:
   area:
     title: Area
-    type: string
-    dict: taxonomy/areas
+    type: taxonomy/areas
     required: true
     maxLength: 50
   event:
@@ -208,11 +206,11 @@ taxonomy:
     required: true
 ```
 
-Each taxonomy field requires `title` and `type` (`string`, `number`, `integer` or `boolean`) and can use a small JSON-Schema-like constraint set, depending on `type`:
+Each taxonomy field requires a scalar `type`, including a [named type](./types.md). A missing `title` uses the nearest type title or the literal field key. Use these constraints with the corresponding type.
 
 - string: `minLength`, `maxLength`, `pattern`, `format`
 - number/integer: `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`
-- any type: `required`, `enum` (at least one value) or `dict`
+- every scalar supports `required` and a nonempty `enum`
 
 For other rules, use `checks` (portable checks from `spec.checks`, or tool-defined check ids):
 
@@ -285,11 +283,11 @@ Notes:
 - `payload.targets.all` is the nonempty list of unique concrete target IDs. Other groups can contain only those IDs. A group and an ID cannot share a name. Using an empty group is an error. Reserve `all` for the full group and `schema` for implicit payloads. Names must be nonblank, cannot contain `::` and cannot end in `:`. An object-valued `current` remains legal in a payload map.
 - In event files, payload keys can be selectors (keys from `payload.targets`) or direct target IDs (values from `payload.targets.all`), but each target ID must be covered at most once per event (no overlaps).
 - `payload.schema` is the **catalog**: every field events may use. Being in the catalog does not put a field into an event; an event lists the catalog fields it uses. It is optional (default `{}`).
-- A catalog field needs `type`; an array field also needs `items`.
+- A catalog field needs `type`; an array field also needs `items` and an object needs `properties`. A type file can provide these.
 - Event fields inherit everything from the catalog (and the common fields), so events write only what is specific to them (`{}`, a `value`, a narrower `enum`, `required: true`).
 - An event field that is neither in the catalog nor a common field of each target its payload covers is an error (closed vocabulary).
 - `name` is a code-facing field name (for example a generated parameter name). It does not rename the canonical payload key.
-- `example` is a representative value for documentation, mock data, and generators. It must satisfy the field (type, constraints, `enum` or `dict`).
+- `example` is a representative value for documentation, mock data, and generators. It must satisfy the field (type, constraints, `enum` or an explicit finite named refinement).
 - **Slots** such as `dimension_1` are typed once in the catalog; each event gives a slot its meaning with `name`, `title` and `enum`. Use YAML anchors for many slots (`dimension_2: *dim`); merge keys (`<<`) are not supported, and validators report them as errors.
 
 #### policy
@@ -300,7 +298,7 @@ Notes:
 |---|---|---|
 | (none) | nothing | as `required` says |
 | `specified` | list the field (`{}` is enough) | as `required` says |
-| `restricted` | list it and restrict it with `value`, `enum` or `dict` | always present |
+| `restricted` | list it and restrict it with `value`, `enum` or an explicit finite named refinement | always present |
 | `fixed` | list it and set its `value` | always present |
 
 ```yaml
@@ -309,8 +307,7 @@ spec:
     all:
       schema:
         application_id:
-          type: string
-          dict: data/application_id
+          type: data/application_id
           policy: fixed
         event_category:
           type: string
@@ -322,7 +319,7 @@ spec:
 
 - `policy` is not allowed in event files.
 - A field with `policy: restricted` or `fixed` is always present, so `required: false` next to it is invalid (and `required` need not be written).
-- On an array field, `restricted` can only be satisfied with `value`: array fields take no top-level `enum` or `dict`, and `items.enum` or `items.dict` only constrain the elements.
+- `items.enum` restricts scalar elements. Only a constant can satisfy `restricted` on a scalar array. Objects and arrays of objects support `specified` only.
 - Payload versions marked `meta.deprecated` are exempt; `lifecycle.status` exempts nothing.
 - Legitimate exceptions use `event.ignore` with the field's payload path (for example `payload.event_category`) and a reason.
 
@@ -336,26 +333,25 @@ Configure PII metadata conventions for payload fields.
 
 In payload field definitions, you can add:
 
-- `pii.kind` (string, reserved) — what kind of PII the field contains (e.g. `email`, `user_id`)
-- `pii.masker` (string, reserved) — masker implementation id
+- `pii.kind` (string, reserved) - what kind of PII the field contains (e.g. `email`, `user_id`)
+- `pii.masker` (string, reserved) - masker implementation id
 - Any additional `pii.*` keys for governance metadata (owner, tickets, notes, etc)
 
 This section lets you:
 - Require `pii.kind` and/or `pii.masker` when `pii` is present
-- Restrict their values using dictionaries, portable constraints or `checks`
+- Restrict their values using types, portable constraints or `checks`
 - Define additional PII metadata fields and validate them (via tooling)
 
 ```yaml
 pii:
   kind:
     required: true
-    dict: governance/pii-kinds
+    type: governance/pii-kinds
   masker:
     required: false
   schema:
     owner:
-      type: string
-      dict: governance/pii-owners
+      type: governance/pii-owners
       required: true
     jira:
       type: string

@@ -1,0 +1,9 @@
+opentp: 2026-12
+
+type: string
+enum:
+  - email
+  - phone
+  - ip
+  - user_id
+  - device_id

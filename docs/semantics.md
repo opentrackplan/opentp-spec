@@ -1,6 +1,6 @@
 # Semantics
 
-This document defines how to read and combine OpenTrackPlan `2026-11` documents. The five Draft 7 schemas check individual document shapes. The rules below also cover YAML source text, related files, resolution, merging and hit recognition.
+This document defines how to read and combine OpenTrackPlan `2026-12` documents. The five Draft 7 schemas check individual document shapes. The rules below also cover YAML source text, related files, resolution, merging and hit recognition.
 
 The following terms identify the inputs to each rule.
 
@@ -11,16 +11,16 @@ The following terms identify the inputs to each rule.
 
 ## Files and YAML
 
-- **YAML.** Files are YAML 1.2 with the core schema. `2026-11` is a string; `yes`, `no`, `on` and `off` are strings; unquoted dates such as `2025-01-01` are strings. Values that look like numbers are numbers, so quote version keys, alias values and `info.version` when they look like numbers (`"1.0"`).
+- **YAML.** Files are YAML 1.2 with the core schema. `2026-12` is a string; `yes`, `no`, `on` and `off` are strings; unquoted dates such as `2025-01-01` are strings. Values that look like numbers are numbers, so quote version keys, alias values and `info.version` when they look like numbers (`"1.0"`).
 - Duplicate mapping keys are an error.
 - Anchors and aliases are supported (`dimension_2: *dim`). Merge keys (`<<`) are not: in YAML 1.2 `<<` is an ordinary key, but a YAML 1.1 parser would merge it, so the same file would mean different things. Validators report every mapping key written as a plain `<<` as an error, in every plan file, and `ignore` cannot silence it. Write the keys out, or use an alias for the whole definition.
-- **Version header.** Every plan, event and dictionary document must contain the top-level string `opentp: 2026-11`. The plan header selects the rules for the entire tree. A missing, unsupported or different header is an error, even with an `opentp` ignore. No path, modeline, tool version or `info.version` supplies a default. A multi-version reader must select one complete set of rules before resolving children.
+- **Version header.** Every plan, event and type document must contain the top-level string `opentp: 2026-12`. The plan header selects the rules for the entire tree. A missing, unsupported or different header is an error, even with an `opentp` ignore. No path, modeline, tool version or `info.version` supplies a default. A multi-version reader must select one complete set of rules before resolving children.
 - **Numbers.** Compare numeric values by their mathematical value. A tool unable to represent a literal faithfully must identify the limitation and stop before producing an altered value. A quoted numeric identifier is a string and retains its exact spelling.
 - **File names.** `.yaml` and `.yml` are equivalent:
   - an event path can have either lowercase extension. Two files with the same relative path except for these extensions are an error.
-  - a dictionary reference `<path>` resolves to `<path>.yaml` or `<path>.yml` under the dictionaries root; both existing is an error;
+  - a type reference `<path>` resolves to `<path>.yaml` or `<path>.yml` under the types root; both existing is an error;
   - `opentp.yaml` and `opentp.yml` in the same directory is an error.
-- **Paths.** Resolve `spec.paths.events.root` and `spec.paths.dictionaries.root` relative to the directory of `opentp.yaml`. A leading `/` denotes that directory. The two roots must be distinct after resolving `.` and `..`. If one is inside the other, the nearest declared root determines the role of each file. Exclude the root plan and selected tool settings from both trees. A writer must never replace a dictionary or tool file with an event.
+- **Paths.** Resolve `spec.paths.events.root` and `spec.paths.types.root` relative to the directory of `opentp.yaml`. A leading `/` denotes that directory. The two roots must be distinct after resolving `.` and `..`. If one is inside the other, the nearest declared root determines the role of each file. Exclude the root plan and selected tool settings from both trees. A writer must never replace a type or tool file with an event.
 - **Regular expressions** (`pattern`) are ECMA-262 with Unicode (the `u` flag) and are not anchored, as in JSON Schema: write `^` and `$` to match the whole value.
 - **Lengths.** `minLength` and `maxLength` count Unicode code points (`"é"` and `"𝄞"` both have length 1).
 - **Formats.** A string satisfies `format` when it is:
@@ -40,11 +40,41 @@ The following terms identify the inputs to each rule.
 ## Paths and taxonomy
 
 1. A path template is relative to `spec.paths.events.root`. Use `/` separators, nonempty components and a lowercase `.yaml` or `.yml` suffix. Leading slashes, `.` and `..` components and backslashes are invalid in the template. Match case-sensitively. A YAML candidate that fails the template, including an uppercase extension, is skipped. Report its relative path. Its contents cannot contribute events, inferred fields or edits. Event discovery, import, key repair and migration must agree on this set.
-2. A path template has one or more distinct placeholders. Each names a declared top-level taxonomy field. A composite taxonomy template follows the same placeholder rules but refers to its own `fragments`. Every fragment has one owner in the entire plan and cannot shadow any top-level taxonomy field. A fragment becomes a derived key in the flat taxonomy.
+2. A path template has one or more distinct placeholders. Each names a declared top-level taxonomy field. A composite string uses the same grammar with names from its own `fragments`. Every derived taxonomy key has one owner among the actual taxonomy uses and cannot shadow any top-level field. Payload uses and type declarations do not own flat keys.
 3. Enclose each identifier in braces. Trim Unicode `White_Space` around the identifier. Use Unicode 16.0 `ID_Start` plus `_` and `$` for its first character, and `ID_Continue` plus `$`, U+200C and U+200D thereafter. Reject unpaired braces, empty names, transforms, repeated placeholders and adjacent captures without a literal separator.
 4. Match the entire input. Literal text matches exactly. Take the shortest nonempty capture that permits the rest of the template to match, proceeding left to right. A path capture cannot contain `/`. Thus `{area}-{name}.yaml` on `a-b-c.yml` yields `a` and `b-c`. An importer must verify that a rendered path extracts the same values. A composite that fails to match gives one error on that field.
 5. Keep string captures exactly, including whitespace and leading zeroes. For other types trim Unicode `White_Space`. Booleans accept ASCII `true` and `false` in any letter case. Use the complete decimal grammar `[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?` for numbers and integers. The result must be finite. An integer must have no fractional part. `001` yields integer `1`, `1e2` yields number `100`. `0x10` and `on` are invalid for numeric and boolean captures respectively.
 6. An omitted `event.taxonomy` is equivalent to `{}` before extraction. Explicit `null` is invalid. The body may contain only declared top-level names. A repeated path value must equal the typed capture, including type. Reject disagreements and unknown keys regardless of source order. Validate the combined taxonomy, including required non-path fields, before using it. Never write extracted values back automatically.
+
+## Named types
+
+`spec.paths.types.root` defaults to `/types`. A missing implicit root with no references is valid. An inaccessible or missing explicit root is an error. Read every owned YAML file even if unused. The relative path without the final extension is its case-sensitive type ID. Resolve every ID from the same root. Use forward slashes and exact components. Reject absolute paths, empty components, `.`, `..`, backslashes, traversal outside the root, duplicate suffix variants and IDs shared with built-ins. Detect file names that collide under case folding or Unicode normalization before writing a portable tree. Never rewrite a value or an ID to resolve a collision.
+
+One [type file](./schema/types.md) declares a base using `type`. A base is one of `string`, `integer`, `number`, `boolean`, `object`, `array` or another local ID. No remote lookup is defined. Resolve all references, including unused aliases, properties, items and fragments. Report every invalid edge with its source. Reject recursive definitions with a cycle path. An implementation that exhausts its limits must stop and report the limit. It must not return a partial plan as valid.
+
+A declaration can have an optional nonblank title, description, compatible constraints, example, checks and extensions. The declaration root cannot set `required`, `policy`, `name`, `value`, `pii` or `$ref`. A property is a field and can set presence. A use inherits its label from the explicit field title, then the nearest named title, then its literal key. A standalone type falls back to its ID. Keep label origin and explicit title distinct. A title never determines a code symbol, name, key, path or predicate.
+
+Keep both the declared ID and the effective underlying type. A built-in may be specialized by a name resolving to that kind. A named base admits only that name or a declared descendant. Equal structures or enums do not make siblings interchangeable. A use can narrow the domain with a subset or an allowed constant. It cannot change a constant, disable or replace a named check, or replace a named pattern or format with a different one. Intersect all named bounds with local bounds. Reject empty intersections. Check every remaining choice, example and constraint. Ordinary layer replacement applies outside these invariants. A later explicit named finite refinement counts toward `restricted`. Repeating an inherited name or writing `{}` does not.
+
+Resolve scalar types before parsing taxonomy and fragment captures. The configured `pii.kind` and `pii.masker` have an implicit string type and may name a string definition. Other configured PII keys require scalars. Metadata and payload uses of one type remain independent. No taxonomy value is copied into a payload.
+
+## Structured values
+
+- Objects require a nonempty effective `properties` map. Selecting a field selects its complete object, including children omitted in an overlay. A refinement can change only declared properties. Merge named definitions first, then catalog, common, target and event layers recursively. Apply the same property merge to version overrides. Apply presence, checks, examples, PII and code name uniqueness at each level in its owning scope.
+- Arrays require an effective `items` definition. Each element must be a scalar or object of that one shape. An object can contain arrays. Direct arrays of arrays and null elements are invalid. Test every element in order. A scalar array may still have a literal `value`. For `uniqueItems` compare deep JSON values, ignoring object order and preserving array order and JSON scalar kinds.
+- Missing and null optional fields skip the entire subtree. A required child does not require the parent. A present empty object is checked. An empty array satisfies a field unless a bound excludes zero. Preserve false, zero, empty strings, arrays and objects.
+- Objects and record arrays have no whole-value `enum` or `value`, scalar checks or `fixed` or `restricted` policy. Only top-level base fields may declare policy. Apply scalar checks to the corresponding children. A PII mark protects the whole subtree in redacted evidence, even when a child has its own metadata.
+- Recognition uses only top-level terms. Nested constraints determine validity after recognition. A recognized purchase can be invalid because the second price is negative. Two events differing only by a child enum still overlap. Count each hit once per event key. Unknown keys in traffic do not disqualify an event. Count each unplanned subtree once at its declaring object boundary without reporting its value. Unknown keys in plan overlays are errors.
+- Represent diagnostics with segments such as `["items", 1, "price"]`. Object keys remain literal strings, including dots, digits and brackets. Array indices are numbers. Attribute errors to the use site and the declaration of the failing rule.
+
+## Composite strings
+
+A string use or definition can include `template` and `fragments` together. Apply the capture grammar above. Each placeholder has exactly one matching definition. A fragment resolves to a plain scalar, never a container or another composite. Preserve an inherited pair as a unit. A use cannot change a named separator, remove a capture or change its interpretation. Validate whole-string constants, finite choices and examples when declared.
+
+Retain the complete original string. Split once, without retrying to satisfy an enum. A failed parse gives one error on the parent and no derived values. For a successful split, identify a failing fragment separately from the path of its parent. In taxonomy expose the derived keys in the same flat map. A waiver on the parent includes its captures. A waiver on a fragment covers only that key and that event. A waiver cannot repair a definition. An absent optional parent has no captures.
+
+In a payload, property or array element keep one string. A capture creates no fields, SDK arguments, wire properties or metric labels. Only the complete string's constant or finite domain affects recognition. Fragment constraints cannot satisfy `restricted`. Apply PII protection to the entire string.
+
 
 ## Event keys and history
 
@@ -75,11 +105,11 @@ A local `$ref` names a version or alias in the same definition. A qualified refe
 - Only `schema` is inherited, never `meta`. Every version needs `schema`, even with `$ref` (write `schema: {}`).
 - The event layer of a derived version is `S = refMerge(refSchema, schema)`, field by field:
   - each keyword of the referencing version replaces the referenced one;
-  - setting one of `value`, `enum` or `dict` removes the other two;
+  - setting `value` or `enum` removes the other keyword. Merge `properties` by key and `items` recursively. Resolve the merged field against its destination base.
   - `checks` and `pii` are merged by key (check id, pii key); the referencing version's value for a key replaces the referenced one whole;
   - each `x-*` key is replaced whole;
   - omit an inherited example that fails the resulting rules, including portable checks. An explicitly written example must pass at its own definition.
-- A derived version may change values freely: the narrowing and presence rules below never apply between versions. Between versions only two changes are errors: a different `type`, and `required: true` changed to `false`. They are reported at the referencing version.
+- A derived version may change values freely: the narrowing and presence rules below never apply between versions. Between versions only two changes are errors: an incompatible `type`, and `required: true` changed to `false`. They are reported at the referencing version.
 - An inherited field cannot be removed.
 
 ## Layers and merge
@@ -105,19 +135,19 @@ A later definition `L` merges over the merged earlier definition `M` keyword by 
 
 | Keyword | Rule |
 |---|---|
-| `type` | Both set and different: error (type conflict); the earlier type is kept. Otherwise the type that is set. |
-| `value` in `L` | If `M` has a `value`, the two must be deep-equal (error: cannot change the fixed value). If `M` has an `enum`, `L.value` must be a member; if `M` has a `dict`, a value of that dictionary. The result has `value` and no `enum` or `dict`. |
-| `enum` in `L` | If `M` has a `value`: error (cannot replace a fixed value with an enum). If `M` has an `enum` or `dict`, `L.enum` must be a subset of its values. The result has `enum` and no `value` or `dict`. |
-| `dict` in `L` | If `M` has a `value`: error (cannot replace a fixed value with a dictionary). If `M` has an `enum` or `dict`, the values of `L.dict` must be a subset of its values. The result has `dict` and no `value` or `enum`. |
-| `items` | Merged keyword by keyword like a field: `items.type` both set and different is a type conflict; `items.enum` and `items.dict` follow the `enum` and `dict` rows against `M.items`; for the other `items` keywords the later definition wins. |
+| `type` | Inherit the previous type or specialize it along a declared chain. See [Named types](#named-types). |
+| `value` in `L` | Retain an earlier constant only when deeply equal. Otherwise the value must belong to any earlier finite domain. The result has `value` only. |
+| `enum` in `L` | Reject replacement of a constant and require a subset of any earlier finite domain. The result has `enum` only. |
+| `properties` | Merge by exact key and descend recursively. Keep inherited siblings. Reject unknown keys in a refinement. |
+| `items` | Merge the element constraints recursively. The type can be inherited. Preserve all named invariants. |
 | `required` | `L.required: false` after any earlier layer with `true` is an error (a minimum cannot be weakened), in every layer. Otherwise `false` on a base layer is the same as unset. The result is `true` if any layer says `true`. |
 | `policy` | Only on base layers; in an event it is an error. A later base layer may raise the policy (`specified` < `restricted` < `fixed`) but not lower it (error). The **declaring layer** is the last layer that set the effective policy. |
-| `checks`, `pii` | Merged by key (check id, pii key). The later layer's value for a key replaces the earlier one whole. Check params `false` disable a check that an earlier layer set. |
+| `checks`, `pii` | Merged by key (check id, pii key). The later layer's value for a key replaces the earlier one whole. A check may be disabled only outside named invariants. |
 | `x-*` | Each `x-*` key is one entry; the later value replaces the earlier one whole. |
 | `example` | A later example replaces the earlier one. Check it at its definition. Omit an inherited example whenever the merged constraints, finite choices or enabled portable checks invalidate it. Retain the source text. |
 | Everything else (`name`, `title`, `description`, constraints, array keywords) | The later definition wins, keyword by keyword. |
 
-A membership or subset rule that needs the values of a dictionary that does not exist is skipped; the unknown dictionary is reported where it is written.
+Resolve named types before comparing domains. A missing reference is an error at its use site, even when no event selects the field.
 
 ### Example
 
@@ -172,16 +202,16 @@ For every `(E, T, V)` unless stated otherwise:
 
 - **Type.** Every effective field has a `type` after merging, and array fields have `items` with an `items.type`. For base fields this is checked once per target against `opentp.yaml`.
 - **Keywords that depend on the type.** A keyword that applies only to some types must fit the effective type, in every layer that writes it, also when that layer inherits the type (the schemas can only check definitions that state their `type`):
-  - top-level `enum` and `dict` are not allowed on an array field; array elements use `items.enum` and `items.dict`;
+  - `enum` applies only to scalars. `items.enum` constrains scalar elements. `properties` applies only to objects.
   - string constraints (`minLength`, `maxLength`, `pattern`, `format`) only on `string`;
   - number constraints (`minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`) only on `number` and `integer`;
   - `items`, `minItems`, `maxItems` and `uniqueItems` only on `array`;
   - inside `items`, the same rules against the effective `items.type`.
 
   Like a type conflict, such a keyword is an error that `ignore` cannot silence.
-- **Dictionaries.** Resolve every dictionary even for unused base definitions. Its declared type must equal the effective type at the use site. Only an `integer` dictionary may widen to `number`. This applies to fields, `items`, taxonomy, fragments, configured PII strings (`kind` and `masker`) and typed PII metadata. Check each declared member. A later legal subset replaces the earlier set for validation at that layer.
-- **Intervals.** Reject an empty allowed numeric interval after combining all applicable minima and maxima, including enabled portable checks. Equal endpoints require both ends to be inclusive. For integers at least one integer must remain. Check `minLength` against `maxLength` and `minItems` against `maxItems`. Repeat for array elements. A later value of the same keyword replaces it, so `minLength: 1` can replace `minLength: 5`. A different keyword remains in force. Validators need not prove general satisfiability or intersect arbitrary regular expressions.
-- **Finite values.** Check declarations at their source and check every effective field after resolution and layer merge. The constant, every remaining enum member and every remaining dictionary member must satisfy the effective type, constraints, format and enabled portable checks. Apply element rules to array items, and size and uniqueness rules to a fixed array. A single illegal choice is an error even when other choices are legal. Never silently filter a shared set. For `enum: [a, bb]` followed by `minLength: 2`, explicitly choosing `enum: [bb]` at the later layer is valid.
+- **Named invariants.** Check every named declaration and every final use against [Named types](#named-types). An ordinary layer override can never weaken an invariant.
+- **Intervals.** Reject an empty allowed numeric interval after combining all applicable minima and maxima, including enabled portable checks. Equal endpoints require both ends to be inclusive. For integers at least one integer must remain. Check `minLength` against `maxLength` and `minItems` against `maxItems`. Repeat for array elements. Outside named invariants a later value of the same keyword replaces it, so `minLength: 1` can replace `minLength: 5`. A different keyword remains in force. Validators need not prove general satisfiability or intersect arbitrary regular expressions.
+- **Finite values.** Check declarations at their source and check every effective field after resolution and layer merge. The constant and every remaining enum member must satisfy the effective type, constraints, format and enabled portable checks. Apply element rules to array items, and size and uniqueness rules to a fixed array. A single illegal choice is an error even when other choices are legal. Never silently filter a shared set. For `enum: [a, bb]` followed by `minLength: 2`, explicitly choosing `enum: [bb]` at the later layer is valid.
 - **Examples.** Check each explicitly written example at its own layer, including membership, fixed values and all applicable portable constraints. When an inherited example ceases to fit, omit it from the resolved result, retain the original text and report the omission when comparing revisions. This includes inheritance through `$ref`.
 - **Diagnostics.** Identify the field, its defining sources, the destination target and the resolved version when applicable. A contradictory contract blocks generation. Validation of the portable rules must work without external bindings.
 - **Code-facing names.** A field's code-facing name is its `name`, else its key. Code-facing names are unique (case-sensitive) among the effective fields of one `(E, T, V)`.
@@ -220,7 +250,7 @@ event_name:
 |---|---|---|
 | (none) | nothing: it may leave the field out or describe it freely | as `required` says |
 | `specified` | list the field (`{}` is enough) | as `required` says |
-| `restricted` | list the field and restrict it with `value`, `enum` or `dict` | always present |
+| `restricted` | list the field and restrict it with `value`, `enum` or an explicit finite named refinement | always present |
 | `fixed` | list the field and set its `value` | always present |
 
 Rules:
@@ -230,17 +260,16 @@ Rules:
 - **Exempt versions:** versions with `meta.deprecated` (an unversioned payload may carry `meta.deprecated` too). Only the policy obligation and the presence implied by that policy are exempt. All structural, type, value and consistency rules still apply. `lifecycle.status` does not exempt anything.
 - For every other `(E, T, V)`, and every field of the field set or of the catalog whose effective policy is set, with `L_E` the event layer's definition `S(E, T, V)[f]`:
   - `specified`: `L_E` exists (the event lists the field);
-  - `restricted`: `L_E` exists, and a layer after the declaring layer (`spec.targets.<T>` or the event layer) sets `value`, `enum` or `dict`;
+  - `restricted`: `L_E` exists, and a layer after the declaring layer (`spec.targets.<T>` or the event layer) sets `value`, `enum` or an explicit finite named refinement;
   - `fixed`: `L_E` exists, and a layer after the declaring layer sets `value`.
-- **Arrays.** An array field cannot have a top-level `enum` or `dict` (see [Effective field rules](#effective-field-rules)), and `items.enum` or `items.dict` only constrain the elements. So `restricted` on an array field can only be satisfied with `value`, and acts like `fixed`.
+- **Containers.** Only a literal scalar array can satisfy `restricted` or `fixed` for an array. A record array or object permits only `specified`. Item and property rules do not satisfy a top-level policy.
 
 "May be left out, but restricted when present" cannot be expressed with `policy`: such fields get no policy, and the [overlap](#event-predicate-and-overlap) check reports events that leave them free.
 
 ```yaml
 # opentp.yaml (excerpt): spec.targets.all.schema
 application_id:
-  type: string
-  dict: data/application_id
+  type: data/application_id
   policy: fixed
 event_category:
   type: string
@@ -250,7 +279,7 @@ event_category:
 ## Closed vocabulary and type inheritance
 
 - **Closed vocabulary.** Every field in `S(E, T, V)` must be a catalog field or a common field of `T`. This is checked per target: a field that is common only on `ios` is unknown in a payload that also covers `web`. Validators should suggest close names (a case-insensitive match, or the names at the smallest edit distance) for unknown fields.
-- **Type inheritance.** Because every event field has a base definition, event fields never need `type`: `{}`, `{title: ...}`, `{enum: [...]}` and `{required: true}` are complete event fields. A `type` written in an event must equal the inherited one, so a field has the same type in every event.
+- **Type inheritance.** Because every event field has a base definition, event fields never need `type`: `{}`, `{title: ...}`, `{enum: [...]}` and `{required: true}` are complete event fields. An explicit `type` must preserve the inherited kind and follow the named refinement rules.
 - The catalog is optional (default `{}`). A plan without a catalog lets events use only common fields.
 - **Slots.** For generic slots such as `dimension_1`, the catalog gives the type and each event gives the meaning (`name`, `title`, `enum`). YAML anchors keep many slots short:
 
@@ -270,11 +299,11 @@ The **predicate** of `(E, T, V)` decides which hits on `T` are this version of `
 | Effective field | Term |
 |---|---|
 | `value: X` | `field = X` (arrays: equal element by element) |
-| `enum: S`, or `dict` with values `S`, always present | `field IN S` |
-| `enum: S`, or `dict` with values `S`, optional | `(field IN S OR field IS ABSENT)` |
+| finite scalar domain `S`, always present | `field IN S` |
+| finite scalar domain `S`, optional | `(field IN S OR field IS ABSENT)` |
 | anything else (free fields, array fields without `value`) | no restriction |
 
-- `items.enum` and `items.dict` constrain array elements; they are not part of identity.
+- Neither `items` nor `properties` nor `fragments` contribute terms. Only a fixed scalar array contributes an array equality.
 - **Absent** means the key is missing or its value is `null`. An empty string is a value (forbid it with `minLength: 1`).
 - The predicate of `(E, T)` is the OR over all versions of `E` on `T`. `current` is what new code sends; older versions remain valid shapes.
 - Fields outside the field set (catalog fields that `E` does not list) are not part of the predicate. A hit that carries them still matches; a runtime validator may report them as unplanned fields.
@@ -303,11 +332,11 @@ An event that leaves an optional field free also matches the hits of an event th
 - **Portable checks.** `spec.checks.<id>` defines a named check built from portable keywords (`minLength maxLength pattern format minimum maximum exclusiveMinimum exclusiveMaximum multipleOf`, at least one). A value passes when it satisfies every keyword that applies to its type: string keywords apply to strings, number keywords to numbers, others are ignored. In the plan, such an id refers to that definition, and its params must be `true` (enable) or `false` (disable).
 - **Tool-defined checks.** Any other id is defined by a tool (for example bound in the reference CLI's `opentp.cli.yaml`). A tool that does not know an id may ignore it and should tell the user.
 - **Where validators apply them:**
-  - portable checks apply to `value`, every effective enum and dictionary member, examples, taxonomy values and PII metadata (in events and in `opentp.yaml`);
+  - portable checks apply to `value`, every effective enum member, examples, taxonomy values and PII metadata (in events and in `opentp.yaml`);
   - tool-defined checks apply only to `value`, taxonomy values and pii meta values, never to `enum` members or examples;
-  - for an array value, checks apply to each item;
+  - for a scalar array, checks apply to each item;
   - runtime validators apply both kinds to hit values.
-- Params `false` disable a check that an earlier layer set (see [Field merge](#field-merge)).
+- Outside named invariants, params `false` disable a check that an earlier layer set (see [Field merge](#field-merge)).
 
 ```yaml
 # opentp.yaml (excerpt): spec.checks
@@ -320,9 +349,9 @@ jira-key:
 
 Any key that starts with `x-` is allowed on these fixed-shape objects, and nowhere else:
 
-- `opentp.yaml`: the root, `info`, `spec`, `spec.paths`, `spec.paths.events`, `spec.paths.dictionaries`, `spec.events`, `spec.events.key`, `spec.events.payload`, `spec.events.pii`, the `pii.kind` and `pii.masker` configurations, pii meta field definitions, `spec.targets.<id>`, `spec.checks.<id>`, taxonomy field and fragment definitions, fields, and array `items`;
+- `opentp.yaml`: the root, `info`, `spec`, `spec.paths`, `spec.paths.events`, `spec.paths.types`, `spec.events`, `spec.events.key`, `spec.events.payload`, `spec.events.pii`, the `pii.kind` and `pii.masker` configurations, pii meta field definitions, `spec.targets.<id>`, `spec.checks.<id>`, taxonomy field and fragment definitions, fields, and array `items`;
 - event files: the root, `event`, `lifecycle`, `aliases[]`, `aliases[].deprecated`, `ignore[]`, payload versions, `meta` and `meta.deprecated`;
-- dictionary files: the root and `dict`.
+- type files, their fields, items and fragments.
 
 Maps keyed by names that users choose never treat `x-` specially (there `x-foo` is just a name): `spec.targets`, `spec.checks`, `spec.events.taxonomy`, `fragments`, `spec.events.payload.targets`, every `schema` field map, `spec.events.pii.schema`, every `checks` map, `event.taxonomy`, the map form of `event.payload`, and versioned payload definitions.
 
@@ -345,13 +374,13 @@ Tools ignore every `x-*` key they do not know. The specification reserves exactl
 - A composite taxonomy value that does not match its `template` gives one error at `taxonomy.<field>`, and its fragments are then not checked.
 - An ignore path that matches nothing is not an error.
 
-**Field-level exceptions.** A payload path may waive event membership or subset checks against an inherited enum or dictionary, policy obligations, tool-defined check results, unknown-check warnings and code-facing name uniqueness. A local constant can therefore replace an inherited enum despite a waived membership failure. The resulting constant must still satisfy its effective type, length, format and portable checks. A path mentioning one target still covers all versions and targets for that field.
+**Field-level exceptions.** A top-level payload path can waive ordinary event membership or subset checks, policy obligations, tool-defined check results, unknown-check warnings and code-facing name uniqueness. A waiver never overrides a named invariant, child rule, type, finite-value consistency, format or enabled portable check. A path mentioning one target still covers all versions and targets for that field.
 
 **Hard errors** always include the following.
 
 - Invalid document shapes, missing or different format headers, load errors, YAML duplicate keys and merge keys.
 - Blank or duplicate keys, aliases with multiple owners, broken replacement links, duplicate paths, template errors, unknown taxonomy keys and capture conflicts.
-- Missing or incompatible dictionaries, empty intervals, invalid effective finite choices and invalid explicit examples.
+- Missing or incompatible types, empty intervals, invalid effective finite choices and invalid explicit examples.
 - Invalid typed PII metadata, including a failed portable check on a metadata value.
 - payload resolution errors (selectors, coverage, `current`, aliases, `$ref`);
 - unknown fields (closed vocabulary);
@@ -377,13 +406,13 @@ The JSON Schemas check the shape of each file. These rules need more than one fi
 
 - `spec.targets` keys are `all` or ids from `spec.events.payload.targets.all`; selector groups list only ids from `all`;
 - payload resolution: selectors and target ids exist, a target is covered at most once, `current`, aliases and `$ref` resolve without cycles;
-- event names and replacement chains have unambiguous owners. Path templates and body captures agree. Taxonomy values follow `spec.events.taxonomy` (type, `required`, `enum`/`dict`, constraints, `template`);
-- dictionaries exist and values belong to them;
+- event names and replacement chains have unambiguous owners. Path templates and body captures agree. Taxonomy values follow `spec.events.taxonomy` (type, `required`, finite domain, constraints, `template`);
+- all owned types resolve, references are compatible and all effective domains are valid, including nested types and captures.
 - closed vocabulary, per target;
 - a `type` (and `items.type`) on every effective field, and no type conflicts between layers;
-- keywords that depend on the type, against the effective type in every layer (the schemas check them only where the definition states its `type`): no top-level `enum` or `dict` on array fields, string constraints only on strings, number constraints only on numbers and integers, `items`, `minItems`, `maxItems` and `uniqueItems` only on arrays;
+- keywords that depend on the type, against the effective type in every layer (the schemas check them only where the definition states its `type`): no top-level `enum` on containers, string constraints only on strings, number constraints only on numbers and integers, `items`, `minItems`, `maxItems` and `uniqueItems` only on arrays;
 - YAML merge keys: a plain `<<` mapping key anywhere (the closed schemas reject it on fixed-shape objects, but not as a name in a map such as a field map);
-- effective constants, enums, dictionary choices, examples, intervals and array items against the inherited type and enabled portable rules.
+- effective constants, enums, type choices, examples, intervals and array items against the inherited type and enabled portable rules.
 - the field merge rules (fixed values, subsets, weakened `required`, policy lowering);
 - presence across layers and policy per event;
 - code-facing names;

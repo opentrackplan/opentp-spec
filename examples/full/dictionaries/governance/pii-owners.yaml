@@ -1,8 +1,0 @@
-opentp: 2026-11
-
-dict:
-  type: string
-  values:
-    - analytics
-    - data-governance
-    - security

@@ -2,6 +2,43 @@
 
 All notable changes to the OpenTrackPlan file format. Versions are named `YYYY-MM`; a published version never changes (see "Versioning" in [docs/index.md](docs/index.md#versioning)). Each entry ends with migration notes from the previous version.
 
+## [Unreleased]
+
+### 2026-12
+
+The December candidate introduces shared types and structured payloads. The reference CLI targets 0.18.0. Earlier readers keep their own rules.
+
+### Breaking
+
+- Every included plan, event and type needs `opentp: 2026-12`. Use one version across the tree.
+- `type` now accepts a built-in or local ID. The `dict` keyword, `paths.dictionaries` and dictionary document layout are removed. A business field named `dict` remains legal.
+- Shared named enums can change generated API signatures. Rebuild consumers and review narrower types and code name collisions.
+
+### Added
+
+- Root-relative type files, explicit refinements, objects, homogeneous arrays of records, typed diagnostic paths and composite strings outside taxonomy.
+- Optional taxonomy, fragment and reusable type titles. A missing label uses the nearest type title or the literal key. Plan `info.title` remains mandatory.
+
+### Migration from 2026-11
+
+| November | December |
+| --- | --- |
+| `spec.paths.dictionaries.root` | `spec.paths.types.root`, default `/types` |
+| `dict: {type: string, values: [a, b]}` in a file | `type: string` and `enum: [a, b]` at the document root |
+| `type: string` and `dict: area/Code` at a use | `type: area/Code` |
+| Inline `enum` or composite taxonomy | Keep the inline form and convert references in place |
+
+Preview `opentp migrate --to 2026-12 --dry-run --json` on a copy. Review the paths, settings, exceptions and generated APIs before applying. Preserve custom roots where appropriate. Resolve incompatible domains or collisions explicitly. Never infer a new shared type from equal inline lists.
+
+### Migration from 2026-09
+
+Apply the November rules below, then the December mapping. The explicit December route verifies both in one preview. Review header, path and effective constraint errors before writing.
+
+### Migration from 2026-01
+
+Resolve January tool settings, selectors, field presence and optional constants as described in the earlier notes. Use the explicit December route and resolve every reported decision before applying. A plain migration still selects September.
+
+
 ## [2026-11] - 2026-12-17
 
 OpenTrackPlan 2026-11 makes file identity, reference resolution and the

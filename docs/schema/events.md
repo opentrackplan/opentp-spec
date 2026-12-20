@@ -7,7 +7,7 @@ Event files define individual analytics events with taxonomy metadata and payloa
 Use `event.schema.json` from the same version as the plan root.
 
 ```yaml
-opentp: 2026-11
+opentp: 2026-12
 
 event:
   key: auth::login_button_click
@@ -40,7 +40,7 @@ event:
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `opentp` | string | Yes | Format version: `2026-11` |
+| `opentp` | string | Yes | Format version: `2026-12` |
 | `event` | object | Yes | Event definition |
 | `x-*` | any | No | Extensions |
 
@@ -102,7 +102,7 @@ Omit `taxonomy` or write `taxonomy: {}` when the file path supplies all required
 This is a complete event for a plan with those two taxonomy fields, a target and a string `event_name` in the catalog.
 
 ```yaml
-opentp: 2026-11
+opentp: 2026-12
 event:
   key: auth::login
   payload:
@@ -245,11 +245,11 @@ Event fields **inherit** their definition from the catalog and the common fields
 | `name` | Code-facing field name (for example a generated parameter name). The YAML key remains the canonical payload field key; code-facing names are unique within an event version |
 | `title` | Human-readable field title |
 | `description` | Field description |
-| `type` | `string`, `number`, `integer`, `boolean`, or `array`. Optional: inherited; if written, it must equal the inherited type |
+| `type` | Optional. Inherit or specialize the type with a compatible [named type](./types.md). |
 | `required` | `true`: the field is present in every hit. An event cannot set `false` when a base layer says `true`, or when the field has a `value` or `policy: restricted`/`fixed` |
-| `value` | Fixed value: the field is always present with this value (must be allowed by the base `enum`/`dict`, and cannot change a fixed base value) |
-| `enum` | Allowed values: at least one, a subset of the base `enum`/`dict` (mutually exclusive with `dict` and `value`). Not on array fields: use `items.enum` |
-| `dict` | Dictionary reference whose values are a subset of the base `enum`/`dict` (mutually exclusive with `enum` and `value`). Not on array fields: use `items.dict` |
+| `value` | Fixed value: the field is always present with this value (must be allowed by the base finite domain, and cannot change a fixed base value) |
+| `enum` | Nonempty subset of the base scalar domain. Mutually exclusive with `value`. |
+| `properties` | Override declared members by key. Other members keep their rules. |
 | `example` | Example value for documentation, mock data, and generators. It must satisfy the field |
 | `pii` | PII metadata (reserved keys: `kind`, `masker`; extra keys allowed) |
 | `checks` | Checks by id: `{ <checkId>: <params> }` (see [Checks](../semantics.md#checks)) |
@@ -261,9 +261,11 @@ Constraints (JSON-Schema-like, portable; they add to the inherited ones):
 
 - string: `minLength`, `maxLength`, `pattern`, `format`
 - number/integer: `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `multipleOf`
-- array: `items` (scalar-only; `items.enum` or `items.dict` restrict the elements), `minItems`, `maxItems`, `uniqueItems`
+- object fields use `properties`
+- array fields use `items` (a scalar or object), `minItems`, `maxItems` and `uniqueItems`
+- string fields also support `template` together with `fragments`
 
-Each group applies only to its type, and so do top-level `enum` and `dict` (not on arrays). An event field that inherits its type is checked against the inherited type, so `minLength` on an integer field, `items` on a string field or `enum` on an array field is an error that `ignore` cannot silence (see [Effective field rules](../semantics.md#effective-field-rules)).
+Omitting the type inherits its constraints. A local `enum` applies only to scalars. See [structured values](../semantics.md#structured-values) for presence, recognition and allowed refinements.
 
 Examples (each field is defined in the catalog or as a common field):
 
@@ -338,8 +340,8 @@ tags:
 Fields can optionally include a `pii` object with masking and governance metadata.
 
 Two keys are reserved and understood by tooling:
-- `pii.kind` — what kind of PII this is (e.g. `email`, `ip`, `user_id`)
-- `pii.masker` — masker implementation id
+- `pii.kind` - what kind of PII this is (e.g. `email`, `ip`, `user_id`)
+- `pii.masker` - masker implementation id
 
 Additional `pii.*` keys are allowed for governance and can be validated by tooling using `spec.events.pii.schema` from `opentp.yaml`.
 
@@ -381,11 +383,11 @@ ignore:
 
 Path forms (normative core; tools may support more):
 
-- `key` or `event.key` — key checks (constraints and tool key checks such as a generated-key mismatch)
+- `key` or `event.key` - key checks (constraints and tool key checks such as a generated-key mismatch)
 - `opentp` is obsolete and grants no exception. Keep existing reasons for review.
-- `taxonomy.<field>` — checks on a taxonomy field or fragment (on a composite field, also its fragments)
-- `payload::<field>` — field-level checks of a payload field on every target and version (the only form for a field name that contains `.`)
-- `payload.<field>` — the same (later segments, such as `payload.<field>.value`, are ignored)
-- `payload.<target>.schema.<field>` or `payload.<target>.<version>.schema.<field>` — the same: the field after the first `.schema.` is silenced on every target and version
+- `taxonomy.<field>` - checks on a taxonomy field or fragment (on a composite field, also its fragments)
+- `payload::<field>` - field-level checks of a payload field on every target and version (the only form for a field name that contains `.`)
+- `payload.<field>` - the same (later segments, such as `payload.<field>.value`, are ignored)
+- `payload.<target>.schema.<field>` or `payload.<target>.<version>.schema.<field>` - the same: the field after the first `.schema.` is silenced on every target and version
 
-A payload exception can waive a membership or policy check on the event. The resulting definition must still be internally consistent. Mandatory headers, structural errors, path conflicts, duplicate names, bad references, incompatible dictionaries, impossible bounds, invalid examples and illegal final choices always fail. See [Ignore](../semantics.md#ignore) for the complete rules.
+A payload exception can waive a membership or policy check on the event. The resulting definition must still be internally consistent. Mandatory headers, structural errors, path conflicts, duplicate names, bad references, incompatible types, impossible bounds, invalid examples and illegal final choices always fail. See [Ignore](../semantics.md#ignore) for the complete rules.

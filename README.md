@@ -2,7 +2,7 @@
 
 OpenTrackPlan is an open standard for defining, validating and documenting analytics events.
 
-> **OpenTrackPlan 2026-11** requires [opentp CLI](https://github.com/opentrackplan/opentp-cli) 0.12.2 or a compatible reader. CLI 0.12.2 also reads [2026-09](https://github.com/opentrackplan/opentp-spec/tree/2026-09). See the [migration notes](CHANGELOG.md#migration-from-2026-09).
+> **OpenTrackPlan 2026-12 candidate** targets [opentp CLI](https://github.com/opentrackplan/opentp-cli) 0.18.0. The CLI keeps readers for 2026-11 and 2026-09. Until the spec tag is published use the local schemas for this candidate.
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
@@ -15,16 +15,16 @@ Analytics implementations often break down in communication:
 - QA checks implementation "by eye"
 - Data diverges from expectations
 
-**OpenTrackPlan** provides a schema-first approach — events are described in YAML files with validation.
+**OpenTrackPlan** provides a schema-first approach - events are described in YAML files with validation.
 
 ## Quick Start
 
-Every document declares its own `opentp` format version. Keep it in the plan root, each event and each dictionary. The separate `info.version` identifies your project.
+Every document declares its own `opentp` format version. Keep it in the plan root, each event and each type. The separate `info.version` identifies your project.
 
 Start with `opentp.yaml` in the project root.
 
 ```yaml
-opentp: 2026-11
+opentp: 2026-12
 
 info:
   title: My Tracking Plan
@@ -77,7 +77,7 @@ spec:
 Create an event in `events/auth/login.yaml`:
 
 ```yaml
-opentp: 2026-11
+opentp: 2026-12
 
 event:
   key: auth::login
@@ -115,20 +115,20 @@ How this fits together:
 
 Some fields are **event characteristics** that every event must define, for example `event_name` or `application_id`. Set `policy` on the catalog or common field:
 
-- `specified` — every event lists the field (`{}` is enough);
-- `restricted` — every event restricts it with `value`, `enum` or `dict` (on an array field only `value` does, since arrays take no top-level `enum` or `dict`);
-- `fixed` — every event sets its `value`.
+- `specified` - every event lists the field (`{}` is enough);
+- `restricted` requires a later layer to provide a constant, an enum or a named finite refinement. Scalar arrays require a constant.
+- `fixed` - every event sets its `value`.
 
 A field with `policy: restricted` or `fixed`, and any field with a `value`, is present in every hit. `policy` replaces `valueRequired` (2026-01); the normative rules are in [Semantics](docs/semantics.md#policy).
 
 ## Documentation
 
 - [Specification Overview](docs/index.md)
-- [Semantics](docs/semantics.md) — normative rules: layers and merge, presence, policy, the event predicate, checks, extensions, ignore
+- [Semantics](docs/semantics.md) - normative rules: layers and merge, presence, policy, the event predicate, checks, extensions, ignore
 - [Schema Reference](docs/schema/index.md)
   - [opentp.yaml](docs/schema/opentp-yaml.md)
   - [Event Files](docs/schema/events.md)
-  - [Dictionaries](docs/schema/dictionaries.md)
+  - [Types](docs/schema/types.md)
 - [Changelog and migration notes](CHANGELOG.md)
 
 ## JSON Schemas
@@ -137,29 +137,31 @@ Load the five files in the [local schema bundle](schemas) together for offline u
 
 | Schema | URL |
 |--------|-----|
-| Main config | `https://opentp.dev/schemas/2026-11/opentp.schema.json` |
-| Events | `https://opentp.dev/schemas/2026-11/event.schema.json` |
-| Dictionaries | `https://opentp.dev/schemas/2026-11/dict.schema.json` |
-| Field (shared) | `https://opentp.dev/schemas/2026-11/field.schema.json` |
-| Version (shared) | `https://opentp.dev/schemas/2026-11/version.schema.json` |
+| Main config | `https://opentp.dev/schemas/2026-12/opentp.schema.json` |
+| Events | `https://opentp.dev/schemas/2026-12/event.schema.json` |
+| Types | `https://opentp.dev/schemas/2026-12/type.schema.json` |
+| Field (shared) | `https://opentp.dev/schemas/2026-12/field.schema.json` |
+| Version (shared) | `https://opentp.dev/schemas/2026-12/version.schema.json` |
 
 Add to your YAML files:
 
 ```yaml
-# yaml-language-server: $schema=https://opentp.dev/schemas/2026-11/opentp.schema.json
+# yaml-language-server: $schema=https://opentp.dev/schemas/2026-12/opentp.schema.json
 ```
 
 ## Tools
 
-- The [opentp CLI](https://github.com/opentrackplan/opentp-cli) validates plans and generates artifacts. With CLI 0.12.2, run `opentp migrate --to 2026-11 --dry-run --json` on a copy of a `2026-01` or `2026-09` plan. Review the file inventory, changes in required fields, warnings and blockers before applying. Plain `opentp migrate` retains the January to September route.
+- The [opentp CLI](https://github.com/opentrackplan/opentp-cli) validates plans and generates artifacts. With CLI 0.18.0, run `opentp migrate --to 2026-12 --dry-run --json` on a copy of a `2026-01` or `2026-09` plan. Review the file inventory, changes in required fields, warnings and blockers before applying. Plain `opentp migrate` retains the January to September route.
 
 ## Examples
 
 - [Path-only taxonomy](examples/path-only) shows a complete event with just the version, key and payload. The path supplies all required taxonomy fields. Explicit `taxonomy: {}` also works.
 - [Conformance cases](conformance/README.md) include expected diagnostics, effective fields and example hits.
-- `examples/simple/` — minimal example: a catalog with two fields and one event that lists them
-- `examples/full/` — common fields with `policy`, slots, versions with aliases and `$ref`, map form, dictionaries, PII and a portable check
-- `examples/extensions/` — vendor extensions (`x-acme-team`), tool-defined check ids, `spec.checks` and target common fields
+- `examples/simple/` - minimal example: a catalog with two fields and one event that lists them
+- `examples/orchard/` - shared authentication methods, a basket and an optional profile object
+- `examples/labels/` - one composite string in taxonomy, payload and array items
+- `examples/full/` - common fields with `policy`, slots, versions with aliases and `$ref`, map form, types, PII and a portable check
+- `examples/extensions/` - vendor extensions (`x-acme-team`), tool-defined check ids, `spec.checks` and target common fields
 
 ## Repo checks
 
@@ -173,7 +175,7 @@ bun test scripts/validate.test.ts   # validator tests and independent Ajv checks
 
 ## Specification Version
 
-Version **2026-11** makes ambiguous names, inconsistent effective constraints and missing headers hard errors. It keeps short payloads, existing files with empty taxonomy maps and versioned histories. See the [changelog](CHANGELOG.md).
+Version **2026-12** makes ambiguous names, inconsistent effective constraints and missing headers hard errors. It keeps short payloads, existing files with empty taxonomy maps and versioned histories. See the [changelog](CHANGELOG.md).
 
 ## Contributing
 
@@ -181,7 +183,7 @@ Contributions are welcome! Please read our [Contributing Guide](CONTRIBUTING.md)
 
 ## License
 
-Apache 2.0 — see [LICENSE](LICENSE) for details.
+Apache 2.0 - see [LICENSE](LICENSE) for details.
 
 ## Links
 

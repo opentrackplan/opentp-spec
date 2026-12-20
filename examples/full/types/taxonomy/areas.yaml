@@ -1,0 +1,9 @@
+opentp: 2026-12
+
+type: string
+enum:
+  - auth
+  - dashboard
+  - onboarding
+  - settings
+  - payments

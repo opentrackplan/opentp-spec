@@ -1,7 +1,7 @@
 # OpenTrackPlan conformance cases
 
 [`cases.json`](cases.json) is a set of independent, synthetic plan trees for
-OpenTrackPlan 2026-11. Expected results describe the [specification](../docs/semantics.md).
+OpenTrackPlan 2026-12. Expected results describe the [specification](../docs/semantics.md).
 Keep them independent of the output of any one reader. A tool can use the corpus
 offline without a package manager or a running server.
 
@@ -50,3 +50,12 @@ expectations and projections with `cargo test --locked --test spec_2026_11`
 in the sibling CLI checkout. Copy the file unchanged into the CLI test data
 when updating the suite. Add a positive control for a rejection rule and keep
 optional tool settings, live webhooks and private plans out of the data.
+
+## Example traffic
+
+Use [orchard.json](orchard.json) with [Orchard](../examples/orchard) and
+[labels.json](labels.json) with [Labels](../examples/labels) on the web target.
+Each entry supplies a payload and an independent `outcome`. A recognized
+invalid payload has structured `segments` and a constraint `code`. The optional
+`fragment` identifies a capture of the string at that location. `extra` counts
+unexpected properties at their first undeclared ancestor.

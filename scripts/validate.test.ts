@@ -48,7 +48,7 @@ const CATALOG_EVENT_NAME = "        event_name:\n          type: string\n";
 
 describe("YAML parsing", () => {
   test("an unquoted opentp version is a string", () => {
-    expect(parseYaml("opentp: 2026-11\n")).toEqual({ opentp: "2026-11" });
+    expect(parseYaml("opentp: 2026-12\n")).toEqual({ opentp: "2026-12" });
   });
 
   test("YAML 1.2 core scalars: yes/on and dates stay strings", () => {
@@ -155,14 +155,14 @@ describe("negative cases (temporary copies)", () => {
   });
 
   test("opentp: 2026-01 is rejected", async () => {
-    const result = await validateEdited(SIMPLE_PLAN, "opentp: 2026-11", "opentp: 2026-01");
+    const result = await validateEdited(SIMPLE_PLAN, "opentp: 2026-12", "opentp: 2026-01");
     expect(result.ok).toBe(false);
-    expect(errorsOf(result)).toContain('root.opentp: expected const "2026-11", got "2026-01"');
+    expect(errorsOf(result)).toContain('root.opentp: expected const "2026-12", got "2026-01"');
   });
 
   test("x-acme-team is accepted", async () => {
     const root = copyRepo();
-    edit(root, SIMPLE_PLAN, "opentp: 2026-11\n", "opentp: 2026-11\nx-acme-team: analytics\n");
+    edit(root, SIMPLE_PLAN, "opentp: 2026-12\n", "opentp: 2026-12\nx-acme-team: analytics\n");
     edit(root, SIMPLE_PLAN, CATALOG_EVENT_NAME, `${CATALOG_EVENT_NAME}          x-acme-team: analytics\n`);
     edit(root, SIMPLE_EVENT, EVENT_NAME_VALUE, `${EVENT_NAME_VALUE}        x-acme-team: identity\n`);
     const result = await validateRepo(root);
@@ -196,7 +196,7 @@ describe("example files", () => {
     const root = copyRepo();
     writeFileSync(
       path.join(root, "examples/simple/events/auth/logout.yml"),
-      "opentp: 2026-01\ndict:\n  type: string\n  values: [a]\n",
+      "opentp: 2026-01\ntype: string\nenum: [a]\n",
     );
     const result = await validateRepo(root);
     expect(result.ok).toBe(false);
@@ -207,7 +207,7 @@ describe("example files", () => {
     const root = copyRepo();
     writeFileSync(
       path.join(root, "examples/simple/opentp.cli.yaml"),
-      'opentp: 2026-11\nkeygen:\n  template: "{area}::{event}"\n',
+      'opentp: 2026-12\nkeygen:\n  template: "{area}::{event}"\n',
     );
     const result = await validateRepo(root);
     if (!result.ok) throw new Error(errorsOf(result));
@@ -216,7 +216,7 @@ describe("example files", () => {
 });
 
 describe("markdown blocks", () => {
-  const emptyDict = "```yaml\nopentp: 2026-11\ndict:\n  type: string\n  values: []\n```\n";
+  const emptyType = "```yaml\nopentp: 2026-12\ntype: string\nenum: []\n```\n";
 
   async function validateWithDoc(markdown: string): Promise<ValidationResult> {
     const root = copyRepo();
@@ -225,35 +225,35 @@ describe("markdown blocks", () => {
   }
 
   test("an invalid full file without a marker fails", async () => {
-    const result = await validateWithDoc(emptyDict);
+    const result = await validateWithDoc(emptyType);
     expect(result.ok).toBe(false);
-    expect(errorsOf(result)).toContain("does not match dict.schema.json");
+    expect(errorsOf(result)).toContain("does not match type.schema.json");
   });
 
   test("a marked block that fails with the expected error passes", async () => {
-    const result = await validateWithDoc(`<!-- invalid: expected at least 1 items -->\n${emptyDict}`);
+    const result = await validateWithDoc(`<!-- invalid: expected at least 1 items -->\n${emptyType}`);
     if (!result.ok) throw new Error(errorsOf(result));
     expect(result.markdownBlocksMarkedInvalid).toBeGreaterThan(0);
   });
 
   test("a marked block that fails with another error is reported", async () => {
-    const result = await validateWithDoc(`<!-- invalid: duplicate item -->\n${emptyDict}`);
+    const result = await validateWithDoc(`<!-- invalid: duplicate item -->\n${emptyType}`);
     expect(result.ok).toBe(false);
     expect(errorsOf(result)).toContain('is marked invalid with "duplicate item", but fails with other errors');
   });
 
   test("a marked block that is valid is reported", async () => {
-    const valid = "```yaml\nopentp: 2026-11\ndict:\n  type: string\n  values: [a]\n```\n";
+    const valid = "```yaml\nopentp: 2026-12\ntype: string\nenum: [a]\n```\n";
     const result = await validateWithDoc(`<!-- invalid: expected at least 1 items -->\n${valid}`);
     expect(result.ok).toBe(false);
-    expect(errorsOf(result)).toContain("is marked invalid but matches dict.schema.json");
+    expect(errorsOf(result)).toContain("is marked invalid but matches type.schema.json");
   });
 
   test("a marked fragment is skipped, an earlier marker does not apply to a later block", async () => {
     const fragment = "```yaml\nevent_name:\n  value: a\n  required: false\n```\n";
-    const result = await validateWithDoc(`<!-- invalid: contradicts value -->\n${fragment}\nText.\n\n${emptyDict}`);
+    const result = await validateWithDoc(`<!-- invalid: contradicts value -->\n${fragment}\nText.\n\n${emptyType}`);
     expect(result.ok).toBe(false);
-    expect(errorsOf(result)).toContain("does not match dict.schema.json");
+    expect(errorsOf(result)).toContain("does not match type.schema.json");
   });
 });
 
@@ -295,12 +295,12 @@ describe("schema checks at load", () => {
     const schemas: Schemas = {
       "version.schema.json": {
         $schema: "http://json-schema.org/draft-07/schema#",
-        $id: "https://opentp.dev/schemas/2026-11/version.schema.json",
-        const: "2026-11",
+        $id: "https://opentp.dev/schemas/2026-12/version.schema.json",
+        const: "2026-12",
       },
       "t.json": {
         $schema: "http://json-schema.org/draft-07/schema#",
-        $id: "https://opentp.dev/schemas/2026-11/t.json",
+        $id: "https://opentp.dev/schemas/2026-12/t.json",
         type: ["string", "null"],
       },
     };
@@ -309,8 +309,8 @@ describe("schema checks at load", () => {
 
   test("a $id on another version throws", async () => {
     const root = copyRepo();
-    edit(root, "schemas/dict.schema.json", "/schemas/2026-11/dict.schema.json", "/schemas/2026-01/dict.schema.json");
-    await expect(validateRepo(root)).rejects.toThrow("dict.schema.json: $id must be");
+    edit(root, "schemas/type.schema.json", "/schemas/2026-12/type.schema.json", "/schemas/2026-01/type.schema.json");
+    await expect(validateRepo(root)).rejects.toThrow("type.schema.json: $id must be");
   });
 
   /** The version schema plus `t.json` (the given schema with the draft-07 `$schema` and its `$id`). */
@@ -318,12 +318,12 @@ describe("schema checks at load", () => {
     return {
       "version.schema.json": {
         $schema: "http://json-schema.org/draft-07/schema#",
-        $id: "https://opentp.dev/schemas/2026-11/version.schema.json",
-        const: "2026-11",
+        $id: "https://opentp.dev/schemas/2026-12/version.schema.json",
+        const: "2026-12",
       },
       "t.json": {
         $schema: "http://json-schema.org/draft-07/schema#",
-        $id: "https://opentp.dev/schemas/2026-11/t.json",
+        $id: "https://opentp.dev/schemas/2026-12/t.json",
         ...t,
       },
     };
@@ -511,7 +511,7 @@ describe("validator subset", () => {
   });
 });
 
-describe("2026-11 conformance", () => {
+describe("2026-12 conformance", () => {
   function draft7(schemas: Schemas) {
     const ajv = new Ajv({ allErrors: true, strictTypes: false, strictRequired: false });
     addFormats(ajv, { mode: "full" });
@@ -520,19 +520,19 @@ describe("2026-11 conformance", () => {
     return ajv;
   }
 
-  test("only the chosen version is valid in plans, events and dictionaries", async () => {
+  test("only the chosen version is valid in plans, events and types", async () => {
     const schemas = await loadSchemas(path.join(repoRoot, "schemas"));
     const ajv = draft7(schemas);
     for (const [file, ref] of [
       [SIMPLE_PLAN, "opentp.schema.json"],
       [SIMPLE_EVENT, "event.schema.json"],
-      ["examples/full/dictionaries/data/application_id.yaml", "dict.schema.json"],
+      ["examples/full/types/data/application_id.yaml", "type.schema.json"],
     ]) {
       const doc = parseYaml(readFileSync(path.join(repoRoot, file), "utf8")) as Record<string, unknown>;
-      expect(doc.opentp).toBe("2026-11");
+      expect(doc.opentp).toBe("2026-12");
       expect(validateNode(doc, ref, schemas)).toEqual([]);
       expect(ajv.validate(ref, doc)).toBe(true);
-      for (const version of ["2026-01", "2026-09", "2026-12", undefined]) {
+      for (const version of ["2026-01", "2026-09", "2026-11", undefined]) {
         const other = { ...doc, opentp: version };
         if (version === undefined) delete other.opentp;
         expect(validateNode(other, ref, schemas).length).toBeGreaterThan(0);
@@ -547,9 +547,14 @@ describe("2026-11 conformance", () => {
     expect(version.examples).toEqual([version.const]);
     const read = (file: string) => readFileSync(path.join(repoRoot, file), "utf8");
     const sections = read("CHANGELOG.md").split(/^## /m).filter((s) => s.startsWith(`[${version.const}]`));
+    if (!sections.length) {
+      // The release workflow separately requires the dated section on a tag.
+      sections.push(...read("CHANGELOG.md").split(/^## /m).filter((s) => s.startsWith(`[Unreleased]\n\n### ${version.const}\n`)));
+    } else {
+      expect(sections[0]).toMatch(/^\[\d{4}-\d{2}\] - \d{4}-\d{2}-\d{2}\r?\n/);
+    }
     expect(sections).toHaveLength(1);
-    expect(sections[0]).toMatch(/^\[\d{4}-\d{2}\] - \d{4}-\d{2}-\d{2}\r?\n/);
-    for (const source of ["2026-01", "2026-09"]) {
+    for (const source of ["2026-01", "2026-09", "2026-11"]) {
       expect(sections[0]).toContain(`### Migration from ${source}`);
     }
     for (const file of ["README.md", "docs/index.md", "docs/schema/index.md"]) {
@@ -565,7 +570,7 @@ describe("2026-11 conformance", () => {
     const ajv = draft7(await loadSchemas(path.join(repoRoot, "schemas")));
     const check = (doc: unknown, file: string) => {
       if (!doc || typeof doc !== "object") throw new Error(`${file} must contain a document`);
-      const kind = "dict" in doc ? "dict" : "event" in doc ? "event" : "opentp";
+      const kind = "type" in doc ? "type" : "event" in doc ? "event" : "opentp";
       if (!ajv.validate(`${kind}.schema.json`, doc)) throw new Error(`${file}: ${ajv.errorsText()}`);
     };
     let examples = 0;
@@ -582,7 +587,7 @@ describe("2026-11 conformance", () => {
       for (const block of text.matchAll(/^ *\x60{3}ya?ml *\r?\n([\s\S]*?)^ *\x60{3}/gm)) {
         const doc = parseYaml(block[1]);
         if (!doc || typeof doc !== "object" || !("opentp" in doc)) continue;
-        if (!("event" in doc || "dict" in doc || ("info" in doc && "spec" in doc))) continue;
+        if (!("event" in doc || "type" in doc || ("info" in doc && "spec" in doc))) continue;
         check(doc, name);
         full++;
       }
@@ -600,7 +605,7 @@ describe("2026-11 conformance", () => {
     const schemas = await loadSchemas(path.join(repoRoot, "schemas"));
     const ajv = draft7(schemas);
     const corpus = JSON.parse(readFileSync(path.join(repoRoot, "conformance/cases.json"), "utf8"));
-    expect(corpus.specVersion).toBe("2026-11");
+    expect(corpus.specVersion).toBe("2026-12");
     expect(corpus.cases.length).toBeGreaterThanOrEqual(145);
     const ids = new Set<string>();
     for (const entry of corpus.cases) {
@@ -612,7 +617,7 @@ describe("2026-11 conformance", () => {
       const failed: string[] = [];
       for (const [file, value] of Object.entries(entry.files)) {
         const document = typeof value === "string" ? parseYaml(value) : value;
-        const kind = file === "opentp.yaml" ? "opentp" : Object.hasOwn(document as object, "dict") ? "dict" : "event";
+        const kind = file === "opentp.yaml" ? "opentp" : file.startsWith("types/") || Object.hasOwn(document as object, "type") ? "type" : "event";
         const issues = validateNode(document, `${kind}.schema.json`, schemas);
         const valid = ajv.validate(`${kind}.schema.json`, document);
         expect({ id: entry.id, file, valid }).toEqual({ id: entry.id, file, valid: !entry.structural.includes(file) });
@@ -627,6 +632,31 @@ describe("2026-11 conformance", () => {
           expect(Object.hasOwn(node, segment)).toBe(true);
           node = node[segment];
         }
+      }
+    }
+  });
+});
+
+describe("recursive December definitions", () => {
+  test("unused unguarded schema cycles fail before reading any document", async () => {
+    const schemas = await loadSchemas(path.join(repoRoot, "schemas"));
+    const field = schemas["field.schema.json"] as { definitions: Record<string, unknown> };
+    field.definitions.unused = { anyOf: [{ $ref: "#/definitions/unused" }] };
+    expect(() => checkSchemas(schemas)).toThrow("without consuming input");
+  });
+
+  test("excessive YAML nesting fails explicitly", () => {
+    expect(() => parseYaml("[".repeat(258) + "0" + "]".repeat(258))).toThrow("nesting exceeds");
+  });
+
+  test.each(["orchard", "labels"])("%s has unique example outcomes and literal paths", (name) => {
+    const samples = JSON.parse(readFileSync(path.join(repoRoot, `conformance/${name}.json`), "utf8"));
+    expect(new Set(samples.map((s: {id: string}) => s.id)).size).toBe(samples.length);
+    expect(new Set(samples.map((s: {outcome: string}) => s.outcome))).toEqual(new Set(["invalid","matched","unmatched"]));
+    for (const sample of samples) {
+      if (sample.outcome === "invalid") {
+        expect(sample.segments.length).toBeGreaterThan(0);
+        expect(typeof sample.code).toBe("string");
       }
     }
   });

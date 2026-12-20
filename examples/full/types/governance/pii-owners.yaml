@@ -1,0 +1,7 @@
+opentp: 2026-12
+
+type: string
+enum:
+  - analytics
+  - data-governance
+  - security

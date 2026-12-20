@@ -419,6 +419,42 @@ export function checkSchemas(schemas: Schemas): void {
     checkSchemaNode(schema, `${name}#`, { schemaName: name }, schemas, problems, true);
   }
 
+  // Recursion must consume a property or an item before visiting the same rule.
+  // Definitions can also be validated directly, so inspect unused definitions.
+  if (problems.length === 0) {
+    const active = new Set<object>();
+    const done = new Set<object>();
+    const visit = (node: unknown, ctx: Ctx) => {
+      if (!isPlainObject(node) || done.has(node)) return;
+      if (active.has(node)) throw new Error(`Circular schema reference without consuming input in ${ctx.schemaName}`);
+      active.add(node);
+      if (typeof node.$ref === "string") {
+        const target = resolveRef(schemas, ctx, node.$ref);
+        visit(target.schema, target.ctx);
+      }
+      for (const key of ["allOf", "anyOf", "oneOf"]) {
+        const children = node[key];
+        if (Array.isArray(children)) for (const child of children) visit(child, ctx);
+      }
+      visit(node.not, ctx);
+      active.delete(node);
+      done.add(node);
+    };
+    const scan = (node: unknown, ctx: Ctx) => {
+      if (!isPlainObject(node)) return;
+      visit(node, ctx);
+      for (const key of ["properties", "definitions", "patternProperties"]) {
+        const map = node[key];
+        if (isPlainObject(map)) for (const child of Object.values(map)) scan(child, ctx);
+      }
+      for (const key of ["items", "propertyNames", "additionalProperties", "not"]) scan(node[key], ctx);
+      for (const key of ["allOf", "oneOf", "anyOf"]) {
+        const entries = node[key];
+        if (Array.isArray(entries)) for (const child of entries) scan(child, ctx);
+      }
+    };
+    for (const [schemaName, root] of Object.entries(schemas)) scan(root, { schemaName });
+  }
   if (problems.length > 0) {
     throw new Error(
       `FAIL: schemas use constructs the validator does not apply:\n${problems.map((p) => ` - ${p}`).join("\n")}`,
@@ -683,13 +719,22 @@ function pickSchema(doc: unknown, filename: string): string | null {
   if (!isPlainObject(doc)) return null;
   if ("opentp" in doc && "info" in doc && "spec" in doc) return "opentp.schema.json";
   if ("opentp" in doc && "event" in doc) return "event.schema.json";
-  if ("opentp" in doc && "dict" in doc) return "dict.schema.json";
+  if ("opentp" in doc && ("type" in doc || "dict" in doc)) return "type.schema.json";
   return null;
 }
 
 /** Parses YAML like the reference CLI: YAML 1.2 core schema, unique keys, no merge keys. Throws on errors. */
 export function parseYaml(text: string): unknown {
-  return parse(text);
+  const doc = parse(text);
+  // Bound YAML wrapper depth separately from logical payload depth.
+  const check = (v: unknown, depth: number) => {
+    if (depth > 256) throw new Error("Document nesting exceeds 256 levels");
+    if (v !== null && typeof v === "object") {
+      for (const child of Object.values(v)) check(child, depth + 1);
+    }
+  };
+  check(doc, 0);
+  return doc;
 }
 
 async function listFiles(pattern: string, cwd: string): Promise<string[]> {

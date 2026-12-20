@@ -2,7 +2,7 @@
 
 OpenTrackPlan is an open standard for defining, validating and documenting analytics events.
 
-> **OpenTrackPlan 2026-12 candidate** targets [opentp CLI](https://github.com/opentrackplan/opentp-cli) 0.18.0. The CLI keeps readers for 2026-11 and 2026-09. Until the spec tag is published use the local schemas for this candidate.
+> **OpenTrackPlan 2026-12** is supported by [opentp CLI](https://github.com/opentrackplan/opentp-cli) starting with 0.18.0. CLI 0.18.0 also reads 2026-11 and 2026-09. See the [migration notes](CHANGELOG.md#migration-from-2026-11) before converting a plan.
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 

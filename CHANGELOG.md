@@ -2,22 +2,28 @@
 
 All notable changes to the OpenTrackPlan file format. Versions are named `YYYY-MM`; a published version never changes (see "Versioning" in [docs/index.md](docs/index.md#versioning)). Each entry ends with migration notes from the previous version.
 
-## [Unreleased]
+## [2026-12] - 2026-12-21
 
-### 2026-12
-
-The December candidate introduces shared types and structured payloads. The reference CLI targets 0.18.0. Earlier readers keep their own rules.
+OpenTrackPlan 2026-12 introduces reusable types and structured payloads. Define a shared enum once for login and signup, or describe a purchase as an array of products. The reference CLI supports this format starting with 0.18.0 and continues to read September and November plans.
 
 ### Breaking
 
 - Every included plan, event and type needs `opentp: 2026-12`. Use one version across the tree.
-- `type` now accepts a built-in or local ID. The `dict` keyword, `paths.dictionaries` and dictionary document layout are removed. A business field named `dict` remains legal.
 - Shared named enums can change generated API signatures. Rebuild consumers and review narrower types and code name collisions.
+
+### Relaxed
+
+- Titles are optional for taxonomy fields, fragments and named types. A missing label uses the nearest type title or the literal key. Plan `info.title` remains mandatory.
 
 ### Added
 
-- Root-relative type files, explicit refinements, objects, homogeneous arrays of records, typed diagnostic paths and composite strings outside taxonomy.
-- Optional taxonomy, fragment and reusable type titles. A missing label uses the nearest type title or the literal key. Plan `info.title` remains mandatory.
+- `type` accepts a built-in name or a local ID relative to the types root. Named refinements can narrow an existing domain.
+- Objects and homogeneous arrays support nested constraints and typed diagnostic paths. A bad product price can be traced to its index and field.
+- Composite strings with typed fragments can be reused in taxonomy, payloads, object properties and list items.
+
+### Removed
+
+- December replaces `spec.paths.dictionaries`, dictionary files and the `dict` constraint with type files and references. A business field named `dict` remains legal.
 
 ### Migration from 2026-11
 
@@ -37,7 +43,6 @@ Apply the November rules below, then the December mapping. The explicit December
 ### Migration from 2026-01
 
 Resolve January tool settings, selectors, field presence and optional constants as described in the earlier notes. Use the explicit December route and resolve every reported decision before applying. A plain migration still selects September.
-
 
 ## [2026-11] - 2026-12-17
 

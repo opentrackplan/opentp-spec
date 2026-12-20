@@ -66,7 +66,7 @@ An event field that is neither in the catalog nor a common field is an error (cl
 
 ## Format Version
 
-This page describes the **OpenTrackPlan 2026-12 candidate**. The reference CLI supports this version starting with 0.18.0 and continues to read `2026-11` and `2026-09`. Use `opentp migrate --to 2026-12 --dry-run --json` to preview an upgrade on a copy.
+This page describes **OpenTrackPlan 2026-12**. The reference CLI supports this version starting with 0.18.0 and continues to read `2026-11` and `2026-09`. Use `opentp migrate --to 2026-12 --dry-run --json` to preview an upgrade on a copy.
 
 All plan, event and type files require the same top-level format declaration.
 

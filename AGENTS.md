@@ -6,7 +6,7 @@ This repo is the source of truth for the **OpenTrackPlan file format**: JSON Sch
 
 - **English only** in code, comments, docs, examples and commit messages.
 - **Do not commit, tag or push unless the user asks.** A pushed tag is permanent: jsDelivr caches it as immutable, and the next rule forbids moving it. Run every check before proposing `git tag`.
-- **Never move, delete or re-push a published tag** (`2025-06`, `2025-12`, `2026-01`, `2026-09` and `2026-11`). jsDelivr serves tagged files with `cache-control: ... max-age=31536000, immutable`, so a moved tag never propagates and clients end up with different files.
+- **Never move, delete or re-push a published tag** (`2025-06`, `2025-12`, `2026-01`, `2026-09`, `2026-11` and `2026-12`). jsDelivr serves tagged files with `cache-control: ... max-age=31536000, immutable`, so a moved tag never propagates and clients end up with different files.
 - **Published versions are immutable.** Every format change goes into the next `YYYY-MM` version and its `CHANGELOG.md` entry. The in-place amendment of `2026-01` (`27b1a4c`, 2026-06-20) is recorded as a one-time exception; do not repeat it.
 - **Change things together.** A format change touches `schemas/`, `docs/` (normative rules in `docs/semantics.md`), `examples/`, `README.md` and `CHANGELOG.md` in the same change. Docs snippets must match the schemas, and examples must match both the schemas and the validator-only rules.
 - **Only use JSON-Schema keywords that `scripts/validate.ts` implements** (see the subset below). The checker throws at load on any other keyword, on a keyword value of the wrong type (for example `minItems: "1"` or a draft-04 boolean `exclusiveMinimum`), on `$id`/`$schema` below a file's root, on a validation keyword next to `$ref`, and on a `$ref` that does not resolve or whose file part contains `/`. Extend the validator and add a test in the same change if you need more.
@@ -16,13 +16,12 @@ This repo is the source of truth for the **OpenTrackPlan file format**: JSON Sch
 - Every YAML block in `README.md` and `docs/` must be valid 2026-12, or be directly preceded by `<!-- invalid: <expected error substring> -->`.
 - Prefer the minimal form in docs and examples (implicit payload, unversioned, event fields without `type`). Show the expanded form only where it is the topic.
 
-## Status (2026-12-20)
+## Status (2026-12-21)
 
 | Item | Value |
 |---|---|
-| Release candidate | `2026-12` in schemas, examples, conformance cases and docs. Keep notes under `[Unreleased]` until publication. |
-| Published version | `2026-11` at `07a07ce`. Use the published schemas with CLI 0.17.0 until the new readers ship. |
-| Published tags | lightweight `2025-06` = `edb81d0`, `2025-12` = `b0741fd`, `2026-01` = `27b1a4c`; annotated `2026-09` = `202598b`, `2026-11` = `07a07ce`. From `2026-09` on, tags are annotated |
+| Current version | `2026-12` in schemas, examples, conformance cases and docs. CLI 0.18.0 supports this format and reads November and September. |
+| Earlier tags | Lightweight `2025-06` = `edb81d0`, `2025-12` = `b0741fd`, `2026-01` = `27b1a4c`. Annotated `2026-09` = `202598b` and `2026-11` = `07a07ce`. Use annotated tags for every new release. |
 | Version format | `YYYY-MM` with a real month: `^[0-9]{4}-(0[1-9]\|1[0-2])$`, plus `"const": "2026-12"` in `schemas/version.schema.json` |
 | Branch / remote | `main` and CI branches under `ci/**`. Public remote `git@github.com:opentrackplan/opentp-spec.git` |
 | Toolchain | Bun `1.4.2` in CI; the checks require Bun 1.4.2 or later (`package.json` `"packageManager": "bun@1.4.2"`; older Bun cannot read `bun.lock` and `--frozen-lockfile` fails). Use `bun.lock` for YAML, Ajv and ajv-formats. No tsconfig |
@@ -72,7 +71,7 @@ git grep -n "2026-01" -- . ':!CHANGELOG.md' ':!AGENTS.md'   # expect: only histo
 
 The counts are as of 2026-12-20; update them when docs or tests change. An unexpected drop in "validated" means a full-file block stopped being recognised.
 
-Cross-check the matching Rust CLI candidate 0.18.0. Older readers reject December headers.
+Cross-check the matching Rust CLI 0.18.0. Older readers reject December headers.
 
 ```bash
 (cd ../opentp-cli && cargo build --locked --release && cargo test --locked --test spec_2026_11 --test spec_2026_12)
@@ -274,7 +273,7 @@ The tests cross-check the schemas, examples, complete Markdown documents and por
 ## Schema publishing (cross-repo)
 
 - There is no build or package. jsDelivr serves files straight from git tags: `https://cdn.jsdelivr.net/gh/opentrackplan/opentp-spec@<tag>/schemas/<file>`.
-- `opentp.dev/schemas/...` maps to jsDelivr through `opentp-website/public/_redirects` (302 rules; the website repo is private). As of 2026-10-03 (deployed with opentp-website `5440f8e`) it has static rules for `/schemas`, `/schemas/latest` and `/schemas/<version>`, dynamic `/schemas/<version>/*` rules for `2026-09`, `2026-01`, `2025-12` and `2025-06`, and `/schemas/latest/*` plus the catch-all `/schemas/*` on `@2026-09`. For the next version the website adds its rules after the tag exists, and repoints `latest` only after the CLI release that reads it.
+- `opentp.dev/schemas/...` maps to jsDelivr through `opentp-website/public/_redirects`. Preserve both the bare and wildcard 302 routes for every earlier release. Verify the new tag on jsDelivr before adding its routes. Switch `/schemas`, `/schemas/latest`, `/schemas/latest/*` and `/schemas/*` only after verifying the CLI release that reads the new format.
 - Relative `$ref`s resolve against `$id`. Every version that appears in any `$id` therefore needs its own redirect rule, even for files fetched via `latest/`.
 - **Content after a tag is never served.** `opentp.dev/schemas/<ver>/*` points at jsDelivr `@<ver>`, an immutable tag. Until the next tag, `main` (and any website docs synced from it) is ahead of the published schemas. Do not resync website docs from `main` until the tag exists.
 - The website copies **`docs/` only**: `scripts/sync-docs.sh` sparse-clones the default branch, `sync-docs-local.sh` copies `../opentp-spec/docs`. Both add frontmatter and rewrite relative `./x.md#a` and `../x.md#a` links to Starlight routes (a link without `./` or `../` is not rewritten). Links outside `docs/` (for example `CHANGELOG.md`) must be absolute GitHub URLs.
